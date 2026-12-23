@@ -11,10 +11,14 @@
 
     <string name="section_status">Trạng thái</string>
     <string name="grant">Cấp quyền đọc thông báo</string>
+    <string name="pick_maps">Chọn app bản đồ</string>
+    <string name="pick_maps_question">App nào là Google Maps trên xe này?</string>
+    <string name="pick_maps_auto">Để app tự tìm</string>
+    <string name="unmute_maps">Bật thông báo cho Google Maps</string>
     <string name="grant_by_adb">Máy này không có màn hình cấp quyền. Chạy lệnh sau từ máy tính:\n%s</string>
 
     <string name="section_test">Thử trên cluster</string>
-    <string name="test_hint">Bấm một mũi tên để vẽ lên cluster trong 10 giây, không cần mở Google Maps.</string>
+    <string name="test_hint">Bấm một mũi tên để vẽ lên cluster trong 1 phút, số mét giảm dần từ 500. Trong lúc đó, dùng nút trên vô lăng lật các trang của cluster. Bấm lại để dừng.</string>
     <string name="test_road">Đường Nguyễn Trãi</string>
 
     <string name="section_options">Tuỳ chọn</string>
@@ -31,4 +35,35 @@
     <string name="icon_question">Biểu tượng này là hướng nào?</string>
 
     <string name="section_log">Nhật ký</string>
+
+    <string name="back">‹ Quay lại</string>
+    <string name="close">Đóng</string>
+
+    <string name="probe_open">Không thấy gì? Dò cluster</string>
+    <string name="probe_title">Dò cluster</string>
+    <string name="probe_steps">1. Chỉ làm khi xe đang đỗ.\n2. Dùng nút trên vô lăng lật lần lượt từng trang của cluster, mỗi trang chờ khoảng 10 giây.\n3. Thấy dấu hiệu nào trong danh sách thì bấm vào nó.</string>
+    <string name="probe_running">Đang phát. ECARX: %1$s. Màn hình phụ: %2$d. Rời trang này là ngừng.</string>
+    <string name="probe_stopped">Đã ngừng phát. Quay lại rồi mở trang này lần nữa để dò tiếp.</string>
+    <string name="probe_question">Bạn thấy gì trên cluster?</string>
+    <string name="probe_seen_card">Mũi tên rẽ phải, số từ 100 đến 199 m</string>
+    <string name="probe_seen_hud">Mũi tên rẽ trái, số từ 200 đến 299 m</string>
+    <string name="probe_seen_letters">Chữ vàng như 1A, 1B…</string>
+    <string name="probe_seen_nothing">Không thấy gì</string>
+    <string name="probe_works">Cluster nhận được tín hiệu của app. Giữ cluster ở trang đó rồi mở Google Maps và bắt đầu dẫn đường. Nếu lúc đó lại không hiện, hãy tắt mục “Gửi cả tên đường”: chữ dài có thể khiến cluster bỏ cả chỉ dẫn.</string>
+    <string name="probe_which_letters">Bạn thấy chữ nào rõ nhất?</string>
+    <string name="probe_spot_chosen">Từ giờ app vẽ mũi tên vào ô %s. Ô đó đang có mũi tên thử trong 1 phút.</string>
+    <string name="probe_send_report">Mở báo cáo, chụp màn hình có các mã rồi gửi lại để tìm nguyên nhân.</string>
+
+    <string name="report_open">Mở báo cáo</string>
+    <string name="report_collecting">Đang gom thông tin…</string>
+    <string name="report_hint">Trang %1$d/%2$d: tắt cửa sổ nổi đang che rồi chụp cả màn hình. Chụp đủ các trang và gửi đi. Mã chứa đúng phần chữ ở dưới: đời máy, các hàm của cluster, nhật ký (có tên đường vừa đi). Số khung và toạ độ đã được lọc bỏ.</string>
+    <string name="report_next">Trang sau ›</string>
+    <string name="report_code">Mã QR của báo cáo, bấm để phóng to</string>
+    <string name="usb_save">Lưu ra USB</string>
+    <string name="usb_hint">Không bắt buộc. Lưu báo cáo cùng thư viện điều khiển cluster của xe, để tìm sâu hơn khi các mã trên chưa đủ.</string>
+    <string name="usb_saving">Đang tìm và lưu, có thể mất một phút…</string>
+    <string name="usb_saved">Đã lưu: %s</string>
+    <string name="usb_missing">Không thấy USB nào ghi được. Cắm USB rồi bấm lại.</string>
+    <string name="usb_failed">Không lưu được: %s</string>
+    <string name="report_cut">—— Phần dưới đây không nằm trong mã ——</string>
 </resources>

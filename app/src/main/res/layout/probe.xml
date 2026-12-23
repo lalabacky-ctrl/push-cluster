@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
+    android:padding="6dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <Button
+            android:id="@+id/back"
+            style="@style/Back"
+            android:text="@string/back" />
+
+        <LinearLayout
+            style="@style/Columns"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:baselineAligned="false">
+
+            <LinearLayout style="@style/Column">
+
+                <LinearLayout style="@style/Card">
+
+                    <TextView
+                        style="@style/CardTitle"
+                        android:text="@string/probe_title" />
+
+                    <TextView
+                        style="@style/Body"
+                        android:lineSpacingExtra="6dp"
+                        android:text="@string/probe_steps" />
+
+                    <TextView
+                        android:id="@+id/probe_state"
+                        style="@style/Hint"
+                        android:layout_marginTop="12dp" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout style="@style/Column">
+
+                <LinearLayout style="@style/Card">
+
+                    <TextView
+                        style="@style/CardTitle"
+                        android:text="@string/probe_question" />
+
+                    <Button
+                        android:id="@+id/seen_card"
+                        style="@style/Action"
+                        android:layout_width="match_parent"
+                        android:text="@string/probe_seen_card" />
+
+                    <Button
+                        android:id="@+id/seen_hud"
+                        style="@style/Action"
+                        android:layout_width="match_parent"
+                        android:text="@string/probe_seen_hud" />
+
+                    <Button
+                        android:id="@+id/seen_letters"
+                        style="@style/Action"
+                        android:layout_width="match_parent"
+                        android:text="@string/probe_seen_letters"
+                        android:visibility="gone" />
+
+                    <Button
+                        android:id="@+id/seen_nothing"
+                        style="@style/Action"
+                        android:layout_width="match_parent"
+                        android:text="@string/probe_seen_nothing" />
+
+                    <TextView
+                        android:id="@+id/probe_result"
+                        style="@style/Body"
+                        android:layout_marginTop="12dp"
+                        android:accessibilityLiveRegion="polite"
+                        android:visibility="gone" />
+
+                    <Button
+                        android:id="@+id/report"
+                        style="@style/Back"
+                        android:text="@string/report_open" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

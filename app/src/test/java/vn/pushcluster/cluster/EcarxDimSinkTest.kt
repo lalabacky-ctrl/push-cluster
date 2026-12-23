@@ -2,9 +2,11 @@ package vn.pushcluster.cluster
 
 import android.content.Context
 import android.os.Looper
+import android.os.SystemClock
 import com.ecarx.xui.adaptapi.diminteraction.DimInteraction
 import com.ecarx.xui.adaptapi.util.PlatformFeature
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -62,7 +64,57 @@ class EcarxDimSinkTest {
         assertEquals("chưa vẽ gì thì không xoá", emptyList<String>(), calls())
     }
 
-    @Test fun headUpDisplayOnlyOnIhu623g() {
+    @Test fun unchangedGuidanceIsRepeated() {
+        val sink = sink()
+        sink.show(turn)
+        val first = calls()
+        SystemClock.setCurrentTimeMillis(SystemClock.uptimeMillis() + 1_900)
+        sink.show(turn)
+        assertEquals(emptyList<String>(), calls())
+        SystemClock.setCurrentTimeMillis(SystemClock.uptimeMillis() + 200)
+        sink.show(turn)
+        assertEquals("cluster có thể bỏ lỡ lần đầu", first.drop(1), calls())
+    }
+
+    @Test fun recordsWhatTheClusterActuallyReads() {
+        val sink = sink()
+        assertTrue(sink.fieldsRead.isEmpty())
+        sink.show(turn)
+        assertTrue(sink.fieldsRead.containsAll(listOf("getNavigationTurnId", "getDistanceToNextGuidancePoint", "getLaneInfo")))
+    }
+
+    /** Xe của người dùng đầu tiên là IHU689G, Sunray 1.4.7 chưa biết đời này. */
+    @Test fun unknownModelsGetEveryKindOfCommand() {
+        sink("IHU689G").show(turn)
+        assertEquals(
+            listOf(
+                "notifyNavigationStatus(2)",
+                "notifyTurnByTurnStarted()",
+                "updateNavigationInfo(status=2, turn=103, 200 m, còn 3400 m, 720 s, \"Le Loi\")",
+                "updateTurnByTurnArrow(103)", "updateDistanceToNextGuidancePoint(200)", "updateNextGuidancePointName(Le Loi)",
+                "updateDriveDirection(0)",
+            ),
+            calls(),
+        )
+    }
+
+    @Test fun probeSendsOneKindAtATime() {
+        val sink = sink("IHU689G")
+        sink.push(card = turn, hud = null)
+        assertFalse(calls().any { "updateTurnByTurnArrow" in it })
+        sink.push(card = null, hud = turn.copy(maneuver = Maneuver.LEFT))
+        assertEquals(
+            listOf("updateTurnByTurnArrow(102)", "updateDistanceToNextGuidancePoint(200)", "updateNextGuidancePointName(Le Loi)", "updateDriveDirection(0)"),
+            calls(),
+        )
+    }
+
+    @Test fun headUpDisplayOnlyOnIhu623gAmongKnownModels() {
+        for (model in listOf("IHU624G", "IHU628G", "IHU634G")) {
+            sink(model).show(turn)
+            assertFalse(model, calls().any { "updateTurnByTurnArrow" in it || "notifyTurnByTurnStarted" in it })
+        }
+
         val sink = sink("IHU623G")
         sink.show(turn)
         assertEquals(

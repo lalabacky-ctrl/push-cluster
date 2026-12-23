@@ -39,6 +39,7 @@ public class DimInteraction implements IConnectable, INaviInteraction {
     @Override public void updateDistanceToNextGuidancePoint(int meters) { record("updateDistanceToNextGuidancePoint", meters); }
     @Override public void updateNextGuidancePointName(String name) { record("updateNextGuidancePointName", name); }
     @Override public void updateDriveDirection(int direction) { record("updateDriveDirection", direction); }
+    @Override public void notifyTurnByTurnStarted() { record("notifyTurnByTurnStarted"); }
     @Override public void notifyTurnByTurnStopped() { record("notifyTurnByTurnStopped"); }
     @Override public void updateAddresses(int type, List<?> addresses) { record("updateAddresses", type, addresses); }
 

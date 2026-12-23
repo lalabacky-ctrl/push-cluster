@@ -6,8 +6,12 @@
     <uses-permission android:name="ecarx.oem.permission.OPENAPI_NAVI_PERMISSION" />
 
     <queries>
-        <package android:name="com.google.android.apps.maps" />
         <package android:name="com.dmkcv.sunray" />
+        <!-- Để tìm Google Maps, vốn có thể mang tên gói khác. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <application
@@ -28,6 +32,9 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity android:name=".ui.ProbeActivity" android:resizeableActivity="true" />
+        <activity android:name=".ui.ReportActivity" android:resizeableActivity="true" />
 
         <service
             android:name=".gmaps.GoogleMapsListener"

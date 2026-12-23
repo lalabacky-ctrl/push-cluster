@@ -78,17 +78,25 @@
 
                 <Button
                     android:id="@+id/grant"
-                    style="@android:style/Widget.Material.Button.Colored"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:minHeight="56dp"
+                    style="@style/Action"
                     android:text="@string/grant" />
 
                 <TextView
                     android:id="@+id/grant_help"
                     style="@style/Hint"
                     android:textIsSelectable="true"
+                    android:visibility="gone" />
+
+                <Button
+                    android:id="@+id/pick_maps"
+                    style="@style/Action"
+                    android:text="@string/pick_maps"
+                    android:visibility="gone" />
+
+                <Button
+                    android:id="@+id/unmute_maps"
+                    style="@style/Action"
+                    android:text="@string/unmute_maps"
                     android:visibility="gone" />
             </LinearLayout>
 
@@ -149,6 +157,11 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:columnCount="4" />
+
+                <Button
+                    android:id="@+id/probe"
+                    style="@style/Action"
+                    android:text="@string/probe_open" />
             </LinearLayout>
 
             <LinearLayout style="@style/Card">
@@ -178,6 +191,13 @@
                 <TextView
                     style="@style/CardTitle"
                     android:text="@string/section_log" />
+
+                <Button
+                    android:id="@+id/report"
+                    style="@style/Action"
+                    android:layout_marginTop="0dp"
+                    android:layout_marginBottom="8dp"
+                    android:text="@string/report_open" />
 
                 <TextView
                     android:id="@+id/log"

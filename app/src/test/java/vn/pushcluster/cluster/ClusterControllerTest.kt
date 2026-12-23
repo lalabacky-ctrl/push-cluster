@@ -21,7 +21,8 @@ class ClusterControllerTest {
     private val prefs = Prefs(RuntimeEnvironment.getApplication())
     private val ecarx = FakeSink("ecarx")
     private val sunray = FakeSink("sunray")
-    private val controller = ClusterController(prefs, ecarx, sunray)
+    private val display = FakeSink("display", State.MISSING)
+    private val controller = ClusterController(prefs, ecarx, sunray, display)
     private val preferred = if (BuildConfig.SYSTEM_UID) ecarx else sunray
     private val fallback = if (BuildConfig.SYSTEM_UID) sunray else ecarx
     private val turn = NavInfo(Maneuver.LEFT, 100, "Lê Lợi")
@@ -75,7 +76,7 @@ class ClusterControllerTest {
         }
     }
 
-    @Test fun testPatternOverridesGuidanceForTenSeconds() {
+    @Test fun testPatternOverridesGuidanceForAWhile() {
         val pattern = NavInfo(Maneuver.ARRIVE, 250, "Thử")
         prefs.enabled = false
         controller.show(turn)
@@ -83,8 +84,10 @@ class ClusterControllerTest {
 
         controller.test(pattern)
         assertEquals("nút thử vẫn chạy khi đang tắt", pattern, preferred.shown.last())
+        assertEquals(Maneuver.ARRIVE, controller.testing)
         advance(ClusterController.TEST_MS)
         assertNull(controller.active)
+        assertNull(controller.testing)
         assertEquals(1, preferred.clears)
 
         prefs.enabled = true
@@ -92,8 +95,41 @@ class ClusterControllerTest {
         assertEquals("bật lại thì đẩy tiếp chỉ dẫn hiện tại", turn, preferred.shown.last())
     }
 
-    private class FakeSink(override val title: String) : ClusterSink {
-        override var state = State.READY
+    @Test fun testPatternMovesLikeARealTripAndCanBeStopped() {
+        controller.test(NavInfo(Maneuver.LEFT, 30, "Thử", remainingMeters = 1000))
+        advance(3_500)
+        assertEquals("đến nơi rẽ thì bắt đầu lại", listOf(30, 20, 10, 30), preferred.shown.map { it.distanceMeters }.distinctUntilChanged())
+        assertEquals(1000 - 20, preferred.shown.minOf { it.remainingMeters!! })
+        controller.test(null)
+        assertNull(controller.active)
+        val sent = preferred.shown.size
+        advance(ClusterController.TEST_MS)
+        assertEquals(sent, preferred.shown.size)
+    }
+
+    @Test fun probeTakesTheClusterOverAndGivesItBack() {
+        controller.show(turn)
+        controller.paused = true
+        assertNull(controller.active)
+        assertEquals("nhường thì phải xoá phần đã vẽ", 1, preferred.clears)
+        controller.show(turn.copy(distanceMeters = 90))
+        assertNull("chỉ dẫn mới không chen vào lúc đang dò", controller.active)
+        controller.paused = false
+        assertEquals(90, preferred.shown.last().distanceMeters)
+    }
+
+    @Test fun spotChosenByTheUserWins() {
+        display.state = State.READY
+        controller.show(turn)
+        assertSame(display, controller.active)
+        prefs.route = Prefs.Route.ECARX
+        controller.refresh()
+        assertSame("trừ khi người dùng ép một đường khác", ecarx, controller.active)
+    }
+
+    private fun <T> List<T>.distinctUntilChanged() = filterIndexed { i, value -> i == 0 || this[i - 1] != value }
+
+    private class FakeSink(override val title: String, override var state: State = State.READY) : ClusterSink {
         val shown = mutableListOf<NavInfo>()
         var clears = 0
         override fun connect() = Unit

@@ -1,6 +1,8 @@
 package vn.pushcluster.gmaps
 
 import android.app.Notification
+import android.content.pm.ActivityInfo
+import android.content.pm.PackageInfo
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Process
@@ -9,12 +11,14 @@ import android.widget.RemoteViews
 import com.ecarx.xui.adaptapi.diminteraction.DimInteraction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import vn.pushcluster.Diag
 import vn.pushcluster.Prefs
 import vn.pushcluster.app
@@ -43,14 +47,14 @@ class GoogleMapsListenerTest {
     }
 
     @Suppress("DEPRECATION")
-    private fun sbn(n: Notification, pkg: String = GoogleMapsListener.GOOGLE_MAPS, id: Int = 1) =
+    private fun sbn(n: Notification, pkg: String = MapsApps.OFFICIAL, id: Int = 1) =
         StatusBarNotification(pkg, pkg, id, null, 10_001, 1, 0, n, Process.myUserHandle(), 0)
 
     @Test fun guidanceReachesTheClusterAndIsCleared() {
         val posted = sbn(builder("200 m", "Nguyễn Trãi về phía Lê Lợi", "12 phút · 3,4 km · 14:12").setLargeIcon(icon("turn_left")).build())
         listener.onNotificationPosted(posted)
         assertEquals(NavInfo(Maneuver.LEFT, 200, "Nguyễn Trãi", 3400, 720), app.controller.shown)
-        assertEquals("updateNavigationInfo(status=2, turn=102, 200 m, còn 3400 m, 720 s, \"Nguyen\")", DimInteraction.calls[1])
+        assertTrue("updateNavigationInfo(status=2, turn=102, 200 m, còn 3400 m, 720 s, \"Nguyen\")" in DimInteraction.calls)
 
         listener.onNotificationPosted(sbn(builder("Đang định tuyến lại…").build()))
         assertEquals("câu trạng thái của đúng thông báo dẫn đường vẫn hiện", "Đang định tuyến lại…", app.controller.shown?.text)
@@ -58,6 +62,42 @@ class GoogleMapsListenerTest {
         listener.onNotificationRemoved(posted)
         assertNull(app.controller.shown)
         assertEquals("updateAddresses(3, [])", DimInteraction.calls.last())
+    }
+
+    /** Vừa bấm Bắt đầu, xe còn đỗ: Google Maps chỉ ghi hướng xuất phát và giờ đến. */
+    @Test fun startOfTheTripHasNoDistanceYet() {
+        listener.onNotificationPosted(sbn(builder("về hướng Bến Thành", "5:20 CH").setLargeIcon(icon("straight")).build()))
+        val shown = app.controller.shown!!
+        assertEquals(NavInfo(Maneuver.STRAIGHT, null, "Bến Thành", null, shown.remainingSeconds), shown)
+    }
+
+    @Test fun mapsUnderAnotherPackageName() {
+        val packages = shadowOf(context.packageManager)
+        val renamed = PackageInfo().apply {
+            packageName = "vn.xe.bando"
+            activities = arrayOf(ActivityInfo().apply { packageName = "vn.xe.bando"; name = "com.google.android.maps.MapsActivity" })
+        }
+        packages.installPackage(renamed)
+        val guidance = builder("200 m", "Rẽ phải vào Lê Lợi").setCategory(Notification.CATEGORY_NAVIGATION).build()
+        listener.onNotificationPosted(sbn(guidance, pkg = "vn.app.khac"))
+        assertNull("app dẫn đường khác thì chỉ ghi lại", app.controller.shown)
+        assertTrue("Bỏ qua thông báo dẫn đường của vn.app.khac" in Diag.text())
+        listener.onNotificationPosted(sbn(guidance, pkg = "vn.xe.bando"))
+        assertEquals(Maneuver.RIGHT, app.controller.shown?.maneuver)
+    }
+
+    @Test fun choosingAnotherAppDropsTheOldGuidance() {
+        val posted = sbn(builder("200 m", "Lê Lợi").setLargeIcon(icon("turn_left")).build())
+        shadowOf(listener).addActiveNotification(posted)
+        listener.rescan()
+        assertEquals("Lê Lợi", app.controller.shown?.text)
+
+        app.prefs.mapsPackage = "app.khac"
+        listener.rescan()
+        assertNull(app.controller.shown)
+        app.prefs.mapsPackage = null
+        listener.rescan()
+        assertEquals("Lê Lợi", app.controller.shown?.text)
     }
 
     @Test fun olderMapsWithCustomLayout() {

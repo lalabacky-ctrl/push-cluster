@@ -123,6 +123,11 @@ thử trên xe mới biết cluster có vẽ hay không.
 Chữ dài hơn ô thì chạy, mỗi nhịp 500 ms một ký tự, hết vòng nghỉ 15 nhịp. IHU623G và IHU624G có thêm lựa chọn
 gửi cả câu, tối đa 31 ký tự.
 
+Sunray 1.4.7 chưa biết IHU689G, nên coi nó là máy không rõ đời. Với máy không rõ đời, Push Cluster gửi
+thêm hai thứ mà Sunray không gửi, phòng khi cluster cần đến: ba lệnh HUD dưới đây, và
+`notifyTurnByTurnStarted()` nếu firmware có. Ngoài ra Push Cluster gửi lại khung hiện tại mỗi 2 giây dù
+không có gì đổi, còn Sunray chỉ gửi khi có thay đổi.
+
 HUD dùng ba lệnh riêng: `updateTurnByTurnArrow(int)` (0 là không có mũi tên),
 `updateDistanceToNextGuidancePoint(int)`, `updateNextGuidancePointName(String)`. Nếu
 `util.PlatformFeature.isHudSupportUTF8()` không trả về `true` thì chữ phải mã hoá GBK rồi đọc lại
@@ -158,11 +163,24 @@ output* của Sunray đang tắt, nó vẫn trả 1 mà không vẽ gì.
 Mục *Preferences → Navigation on cluster → Instrument cluster output* (tiếng Nga: *Вывод на приборку*)
 mặc định tắt, và chỉ bật được khi máy có Yandex Navi Auto hoặc bản 2GIS hỗ trợ cluster.
 
+## Phần cấu hình cluster
+
+Sunray còn có trang *Instrument cluster* để đọc, ghi cấu hình cluster (DID F110) và nạp firmware cho
+cluster. Trang này chỉ hiện trên IHU624G, và các tệp tham số đi kèm không có mục nào về dẫn đường.
+Push Cluster không làm những việc này.
+
 ## Đã kiểm chứng tới đâu
 
 Sunray thật được chạy trên máy ảo Android 9 bị cắt mạng, với Yandex giả và ECARX giả ghi lại mọi
 lệnh. Nhờ đó đã xác nhận: trình tự lệnh, đủ 11 mã mũi tên ở bảng trên và mã −1, giao thức hai giao
 dịch, việc nối lại khi Sunray khởi động lại, và hành vi khi công tắc tắt.
+
+Trên một xe thật có đầu IHU689G, Push Cluster 1.0 nối được cả ECARX lẫn Sunray và không lệnh nào báo
+lỗi, nhưng cluster không hiện gì. Chưa rõ nguyên nhân. Các khả năng còn lại: phần dẫn đường của cluster
+đang tắt, cluster đang ở trang khác, cluster cần dữ liệu đến đều đặn (bản 1.0 chỉ gửi mũi tên thử một
+lần), hoặc đời này dùng lệnh khác. Riêng đường qua Sunray thì chưa rõ *Instrument cluster output* có
+đang bật không. Báo cáo của bản 1.1 được làm để phân biệt các khả năng đó. Cũng chưa biết Sunray với
+Yandex có hiện được trên chính xe này hay không.
 
 Chưa kiểm chứng được nếu không có xe: hình thật cluster vẽ cho từng mã, font tiếng Việt của cluster,
 HUD, và 2GIS.

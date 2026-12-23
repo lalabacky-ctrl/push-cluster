@@ -4,7 +4,11 @@ import java.util.List;
 
 /** Bản giả để kiểm thử; tên lớp và chữ ký theo thư viện có sẵn trên xe. */
 public interface INaviInteraction {
+    int NAVIGATION_STATUS_GUIDING = 2;
+
     void notifyNavigationStatus(int status);
+
+    void notifyTurnByTurnStarted();
 
     void updateNavigationInfo(INavigationInfo info);
 

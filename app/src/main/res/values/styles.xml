@@ -46,6 +46,24 @@
         <item name="android:textColor">@color/text_dim</item>
         <item name="android:textSize">15sp</item>
     </style>
+    <style name="Action" parent="@android:style/Widget.Material.Button.Colored">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">8dp</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingEnd">20dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+    <!-- Màn hình xe không có nút quay lại của hệ thống, nên mỗi trang phụ tự có một nút. -->
+    <style name="Back" parent="@android:style/Widget.Material.Button.Borderless.Colored">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">56dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">18sp</item>
+    </style>
     <style name="Option" parent="Body">
         <item name="android:minHeight">56dp</item>
     </style>

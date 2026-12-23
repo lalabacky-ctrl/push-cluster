@@ -12,6 +12,11 @@ data class NavInfo(
     /** Thời gian còn lại tới đích, giây. */
     val remainingSeconds: Int? = null,
 ) {
-    /** Có chỉ dẫn thật, không phải câu trạng thái hay thông báo khác của Google Maps. */
-    val isGuidance: Boolean get() = distanceMeters != null
+    /**
+     * Có chỉ dẫn thật, không phải câu trạng thái hay thông báo khác của Google Maps. Lúc mới xuất phát
+     * có thể chưa có khoảng cách tới điểm rẽ, chỉ có mũi tên và giờ đến.
+     */
+    val isGuidance: Boolean
+        get() = distanceMeters != null || remainingMeters != null ||
+            (remainingSeconds != null && maneuver != Maneuver.UNKNOWN && maneuver != Maneuver.ARRIVE)
 }

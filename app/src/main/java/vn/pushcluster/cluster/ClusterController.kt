@@ -1,31 +1,47 @@
 package vn.pushcluster.cluster
 
-import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import vn.pushcluster.BuildConfig
 import vn.pushcluster.Diag
 import vn.pushcluster.Prefs
+import vn.pushcluster.nav.Maneuver
 import vn.pushcluster.nav.NavInfo
 
 /** Giữ chỉ dẫn hiện tại, chọn đường đẩy và phát nhịp cho tới khi hết dẫn đường. Chỉ dùng trên main thread. */
-class ClusterController(private val prefs: Prefs, private val ecarx: ClusterSink, private val sunray: ClusterSink) {
-    constructor(context: Context, prefs: Prefs) : this(prefs, EcarxDimSink(context, prefs), SunraySink(context, prefs))
-
+class ClusterController(
+    private val prefs: Prefs,
+    private val ecarx: ClusterSink,
+    private val sunray: ClusterSink,
+    private val display: ClusterSink,
+) {
     private val handler = Handler(Looper.getMainLooper())
     private var live: NavInfo? = null
     private var test: NavInfo? = null
+    private var testStartedAt = 0L
     private var startedAt = 0L
 
-    val sinks: List<ClusterSink> = listOf(ecarx, sunray)
+    val sinks: List<ClusterSink> = listOf(ecarx, sunray, display)
 
     /** Đường đang thực sự đẩy. */
     var active: ClusterSink? = null
         private set
 
     /** Thứ đang được đưa lên cluster; lệnh thử được ưu tiên hơn dẫn đường thật. */
-    val shown: NavInfo? get() = test ?: live.takeIf { prefs.enabled }
+    val shown: NavInfo?
+        get() = when {
+            paused -> null
+            test != null -> test?.approaching(SystemClock.elapsedRealtime() - testStartedAt)
+            else -> live.takeIf { prefs.enabled }
+        }
+
+    /** Mũi tên đang được vẽ thử. */
+    val testing: Maneuver? get() = test?.maneuver
+
+    /** Nhường cluster cho [ClusterProbe]. */
+    var paused = false
+        set(value) { field = value; refresh() }
 
     /** Giao diện đăng ký để vẽ lại khi có thay đổi. */
     var onChange: (() -> Unit)? = null
@@ -40,11 +56,12 @@ class ClusterController(private val prefs: Prefs, private val ecarx: ClusterSink
         refresh()
     }
 
-    /** Vẽ thử lên cluster trong [TEST_MS] rồi tự trả lại trạng thái cũ. */
-    fun test(info: NavInfo) {
+    /** Vẽ thử lên cluster cho tới khi gọi lại với null, lâu nhất là [TEST_MS]. */
+    fun test(info: NavInfo?) {
         test = info
+        testStartedAt = SystemClock.elapsedRealtime()
         handler.removeCallbacks(endTest)
-        handler.postDelayed(endTest, TEST_MS)
+        if (info != null) handler.postDelayed(endTest, TEST_MS)
         refresh()
     }
 
@@ -55,7 +72,14 @@ class ClusterController(private val prefs: Prefs, private val ecarx: ClusterSink
         onChange?.invoke()
     }
 
-    private val endTest = Runnable { test = null; refresh() }
+    private val endTest = Runnable { test(null) }
+
+    /** Đến gần điểm rẽ dần dần như khi xe đang chạy, phòng khi cluster chỉ vẽ lúc dữ liệu thay đổi. */
+    private fun NavInfo.approaching(elapsed: Long): NavInfo {
+        val start = distanceMeters ?: return this
+        val driven = (elapsed / 1_000 * TEST_SPEED % start).toInt()
+        return copy(distanceMeters = start - driven, remainingMeters = remainingMeters?.minus(driven))
+    }
 
     private val tick: Runnable = object : Runnable {
         override fun run() {
@@ -80,8 +104,9 @@ class ClusterController(private val prefs: Prefs, private val ecarx: ClusterSink
         val order = when (prefs.route) {
             Prefs.Route.ECARX -> listOf(ecarx)
             Prefs.Route.SUNRAY -> listOf(sunray)
-            // Không có uid hệ thống thì ECARX có thể lặng lẽ bỏ qua dữ liệu, nên thử Sunray trước.
-            Prefs.Route.AUTO -> if (BuildConfig.SYSTEM_UID) listOf(ecarx, sunray) else listOf(sunray, ecarx)
+            // Màn hình phụ chỉ có mặt khi người dùng đã chọn nó lúc dò, tức là đã thấy tận mắt. Không có uid
+            // hệ thống thì ECARX có thể lặng lẽ bỏ qua dữ liệu, nên thử Sunray trước.
+            Prefs.Route.AUTO -> listOf(display) + if (BuildConfig.SYSTEM_UID) listOf(ecarx, sunray) else listOf(sunray, ecarx)
         }
         for (sink in order) {
             if (sink.state == ClusterSink.State.MISSING) continue
@@ -95,7 +120,12 @@ class ClusterController(private val prefs: Prefs, private val ecarx: ClusterSink
     companion object {
         /** Bằng nhịp chữ chạy của Sunray. */
         const val TICK_MS = 500L
-        const val TEST_MS = 10_000L
+
+        /** Đủ lâu để lật hết các trang của cluster. */
+        const val TEST_MS = 60_000L
+
+        /** Mét mỗi giây. */
+        private const val TEST_SPEED = 10
         private const val PREFERRED_WAIT_MS = 3_000L
     }
 }

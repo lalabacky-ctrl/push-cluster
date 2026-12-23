@@ -68,7 +68,11 @@ internal object Instruction {
     )
     private val roadAfter = Regex("""(?:^|\s)(?:vào|trên|lên|onto|on)\s+(?!phía|hướng|the\s+(?:left|right))(.+)$""", RegexOption.IGNORE_CASE)
     private val roadFollow = Regex("""(?:^|\s)(?:theo|for)\s+(?:biển\s+(?:báo|chỉ\s+dẫn)\s+(?:cho|đến|tới|đi)\s+)?(?!phía|hướng|bên|lối|làn|nhánh)(.+)$""", RegexOption.IGNORE_CASE)
-    private val toward = Regex("""\s*(?:về\s+phía|hướng\s+(?:về|đi|tới)|towards?)\s+(.+)$""", RegexOption.IGNORE_CASE)
+    /** "Đi về hướng Bến Thành" có địa danh để hiện; "Đi về hướng Đông Bắc" thì không. */
+    private val toward = Regex(
+        """\s*(?:về\s+phía|(?:đi\s+)?về\s+hướng(?!(?:\s+(?:đông|tây|nam|bắc))+$)|hướng\s+(?:về|đi|tới)|towards?)\s+(.+)$""",
+        RegexOption.IGNORE_CASE,
+    )
     private val commandOnly = Regex(
         """^(?:(?:rẽ|quẹo|cua|ngoặt|chếch)\s+(?:gấp\s+|ngoặt\s+|chếch\s+)?$VN_SIDE|quay\s+đầu(?:\s+xe)?|đi\s+thẳng|tiếp\s+tục(?:\s+đi\s+thẳng)?|(?:turn|slight|sharp|keep|bear)\s+(?:left|right)|make\s+a\s+u-?\s?turn|continue(?:\s+straight)?)[\s,.:]*""",
         RegexOption.IGNORE_CASE,

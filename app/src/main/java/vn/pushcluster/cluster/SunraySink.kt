@@ -23,7 +23,8 @@ class SunraySink(private val context: Context, private val prefs: Prefs) : Clust
     override val title = "Qua Sunray"
 
     /** Mục này tắt thì Sunray vẫn nhận gói và trả lời như thường, chỉ là không vẽ. */
-    override val hint = "Cluster không hiện gì? Trong Sunray, bật Preferences → Navigation on cluster → Instrument cluster output."
+    override val hint = "Cluster không hiện gì? Trong Sunray, bật Preferences → Navigation on cluster → Instrument cluster output. " +
+        "Mục đó mặc định tắt, và bị khoá khi xe chưa cài Yandex Navigator cho ô tô hoặc 2GIS."
     override val state: ClusterSink.State
         get() = when {
             binder != null -> ClusterSink.State.READY

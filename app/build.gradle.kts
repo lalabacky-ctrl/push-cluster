@@ -14,8 +14,8 @@ android {
         // Head unit chạy Android 9; giữ target 28 như Sunray để không dính các giới hạn mới hơn.
         minSdk = 28
         targetSdk = 28
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
 
     signingConfigs {
@@ -65,6 +65,7 @@ android {
 }
 
 dependencies {
+    implementation("com.google.zxing:core:3.5.3") // vẽ mã QR cho trang báo cáo
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.16.1")
 }

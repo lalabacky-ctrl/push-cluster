@@ -2,11 +2,9 @@ package vn.pushcluster.ui
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
 import android.graphics.BitmapFactory
-import android.graphics.ColorMatrix
-import android.graphics.ColorMatrixColorFilter
 import android.graphics.drawable.BitmapDrawable
-import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -23,6 +21,7 @@ import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.Switch
 import android.widget.TextView
+import vn.pushcluster.BuildConfig
 import vn.pushcluster.Diag
 import vn.pushcluster.ListenerAccess
 import vn.pushcluster.Prefs
@@ -32,11 +31,12 @@ import vn.pushcluster.cluster.ClusterSink
 import vn.pushcluster.cluster.Device
 import vn.pushcluster.gmaps.GoogleMapsListener
 import vn.pushcluster.gmaps.IconMemory
+import vn.pushcluster.gmaps.MapsApps
+import vn.pushcluster.nav.Format
 import vn.pushcluster.nav.Maneuver
 import vn.pushcluster.nav.NavInfo
-import java.util.Locale
 
-/** Màn hình duy nhất: xem trạng thái, thử cluster, chỉnh tuỳ chọn và sửa mũi tên nhận sai. */
+/** Màn hình chính: xem trạng thái, thử cluster, chỉnh tuỳ chọn và sửa mũi tên nhận sai. */
 class MainActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private val refresh = object : Runnable {
@@ -46,11 +46,15 @@ class MainActivity : Activity() {
         }
     }
     private var shownIcons: List<Any?>? = null
+    private var maps = emptyList<MapsApps.App>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.main)
         requireViewById<Button>(R.id.grant).setOnClickListener { requestAccess() }
+        requireViewById<Button>(R.id.pick_maps).setOnClickListener { pickMaps() }
+        requireViewById<Button>(R.id.unmute_maps).setOnClickListener { muted().forEach { app.maps.enableNotifications(it.packageName) }; render() }
+        requireViewById<Button>(R.id.report).setOnClickListener { startActivity(Intent(this, ReportActivity::class.java)) }
         bindTests()
         bindOptions()
     }
@@ -58,6 +62,8 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         app.controller.onChange = ::render
+        if (BuildConfig.SYSTEM_UID) app.ecarx.connect() // để dòng trạng thái đúng ngay, không đợi tới lúc đẩy
+        maps = app.maps.installed()
         refresh.run()
     }
 
@@ -75,6 +81,26 @@ class MainActivity : Activity() {
         render()
     }
 
+    private fun muted() = maps.filter { app.maps.notificationsEnabled(it.packageName) == false }
+
+    private fun pickMaps() {
+        val choices = listOf(null) + app.maps.choices()
+        AlertDialog.Builder(this)
+            .setTitle(R.string.pick_maps_question)
+            .setSingleChoiceItems(
+                choices.map { it?.run { "$label ($packageName)" } ?: getString(R.string.pick_maps_auto) }.toTypedArray(),
+                choices.indexOfFirst { it?.packageName == app.prefs.mapsPackage },
+            ) { dialog, which ->
+                app.prefs.mapsPackage = choices[which]?.packageName
+                maps = app.maps.installed()
+                GoogleMapsListener.current?.rescan()
+                dialog.dismiss()
+                render()
+            }
+            .setNegativeButton(R.string.close, null)
+            .show()
+    }
+
     private fun bindTests() {
         val grid = requireViewById<GridLayout>(R.id.tests)
         for (maneuver in Maneuver.entries - Maneuver.UNKNOWN) {
@@ -83,14 +109,20 @@ class MainActivity : Activity() {
                 isAllCaps = false
                 textSize = 14f
                 setPadding(0, dp(8), 0, dp(8))
-                setCompoundDrawables(null, arrow(maneuver, dp(44)), null, null)
+                setCompoundDrawables(null, app.arrow(maneuver, dp(44)), null, null)
                 setOnClickListener {
-                    app.controller.test(NavInfo(maneuver, 250, getString(R.string.test_road), 12_500, 25 * 60))
+                    val again = app.controller.testing == maneuver
+                    app.controller.test(if (again) null else NavInfo(maneuver, 500, getString(R.string.test_road), 12_500, 25 * 60))
                 }
             }
             grid.addView(button, GridLayout.LayoutParams(
                 GridLayout.spec(GridLayout.UNDEFINED), GridLayout.spec(GridLayout.UNDEFINED, 1f),
             ).apply { width = 0 })
+        }
+        // Chỉ uid hệ thống mới gửi được mọi kiểu tín hiệu cần dò.
+        requireViewById<Button>(R.id.probe).apply {
+            visibility = if (BuildConfig.SYSTEM_UID) View.VISIBLE else View.GONE
+            setOnClickListener { startActivity(Intent(this@MainActivity, ProbeActivity::class.java)) }
         }
     }
 
@@ -127,22 +159,24 @@ class MainActivity : Activity() {
         show(R.id.log, Diag.text())
     }
 
-    /** Màn hình vẽ lại mỗi giây; chỉ chạm vào View khi chữ thật sự đổi, để trình đọc màn hình không bị nhắc liên tục. */
-    private fun show(id: Int, value: CharSequence) {
-        val view = requireViewById<TextView>(id)
-        if (view.text.toString() != value.toString()) view.text = value
-    }
-
     private fun renderStatus() {
         val granted = ListenerAccess.granted(this)
         requireViewById<View>(R.id.grant).visibility = if (granted) View.GONE else View.VISIBLE
         if (granted) requireViewById<View>(R.id.grant_help).visibility = View.GONE
 
-        val maps = runCatching { packageManager.getPackageInfo(GoogleMapsListener.GOOGLE_MAPS, 0).versionName }
+        val muted = muted()
+        requireViewById<View>(R.id.pick_maps).visibility = if (maps.isEmpty() || app.prefs.mapsPackage != null) View.VISIBLE else View.GONE
+        requireViewById<View>(R.id.unmute_maps).visibility = if (muted.isEmpty()) View.GONE else View.VISIBLE
         show(R.id.status, SpannableStringBuilder().apply {
             status(if (granted) R.color.good else R.color.bad, "Quyền đọc thông báo: " + if (granted) "đã cấp" else "chưa cấp")
-            status(if (maps.isSuccess) R.color.good else R.color.bad, "Google Maps: " + (maps.getOrNull() ?: "chưa cài trên máy này"))
-            for (sink in app.controller.sinks) {
+            for (map in maps) {
+                val version = app.maps.version(map.packageName)
+                val name = if (map.packageName == MapsApps.OFFICIAL) version else "${map.label} $version, gói ${map.packageName}"
+                status(if (map in muted) R.color.bad else R.color.good, "Google Maps: $name" + if (map in muted) ", đang bị tắt thông báo" else "")
+            }
+            if (maps.isEmpty()) status(R.color.bad, "Google Maps: không tìm thấy")
+            // Màn hình phụ chỉ đáng nói khi người dùng đã chọn vẽ lên đó.
+            for (sink in app.controller.sinks.filter { it !== app.display || app.prefs.spot != null }) {
                 val color = when (sink.state) {
                     ClusterSink.State.READY -> R.color.good
                     ClusterSink.State.CONNECTING -> R.color.warn
@@ -162,15 +196,15 @@ class MainActivity : Activity() {
     private fun renderShown(info: NavInfo?) {
         requireViewById<ImageView>(R.id.arrow).apply {
             visibility = if (info == null) View.GONE else View.VISIBLE
-            if (tag != info?.maneuver) setImageDrawable(info?.let { arrow(it.maneuver, dp(96)) })
+            if (tag != info?.maneuver) setImageDrawable(info?.let { app.arrow(it.maneuver, dp(96)) })
             tag = info?.maneuver
         }
         requireViewById<View>(R.id.distance).visibility = if (info == null) View.GONE else View.VISIBLE
-        show(R.id.distance, info?.distanceMeters?.let(::formatDistance) ?: info?.maneuver?.label.orEmpty())
+        show(R.id.distance, info?.distanceMeters?.let(Format::distance) ?: info?.maneuver?.label.orEmpty())
         show(R.id.road, info?.text ?: getString(if (app.prefs.enabled) R.string.nothing_shown else R.string.paused))
         show(R.id.trip, listOfNotNull(
-            info?.remainingMeters?.let { "Còn ${formatDistance(it)}" },
-            info?.remainingSeconds?.let(::formatDuration),
+            info?.remainingMeters?.let { "Còn ${Format.distance(it)}" },
+            info?.remainingSeconds?.let(Format::duration),
         ).joinToString(" · "))
 
         val sink = app.controller.active
@@ -219,49 +253,19 @@ class MainActivity : Activity() {
                 dialog.dismiss()
                 render()
             }
+            .setNegativeButton(R.string.close, null)
             .show()
-    }
-
-    /** Mũi tên mẫu của Google là nét đen; đảo màu để nổi trên nền tối mà vẫn phân biệt được nhánh phụ. */
-    private fun arrow(maneuver: Maneuver, size: Int): Drawable? {
-        val name = when (maneuver) {
-            Maneuver.UNKNOWN -> return null
-            Maneuver.LEFT -> "turn_left"
-            Maneuver.RIGHT -> "turn_right"
-            Maneuver.SLIGHT_LEFT -> "turn_slight_left"
-            Maneuver.SLIGHT_RIGHT -> "turn_slight_right"
-            Maneuver.SHARP_LEFT -> "turn_sharp_left"
-            Maneuver.SHARP_RIGHT -> "turn_sharp_right"
-            Maneuver.UTURN_LEFT -> "turn_u_turn_counterclockwise"
-            Maneuver.UTURN_RIGHT -> "turn_u_turn_clockwise"
-            Maneuver.STRAIGHT -> "straight"
-            Maneuver.ROUNDABOUT -> "roundabout_counterclockwise"
-            Maneuver.ARRIVE -> "destination"
-        }
-        return BitmapDrawable(resources, app.arrowBitmap(name)).apply {
-            setBounds(0, 0, size, size)
-            colorFilter = invert
-        }
     }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     private companion object {
         const val REFRESH_MS = 1_000L
-
-        val invert = ColorMatrixColorFilter(ColorMatrix(floatArrayOf(
-            -1f, 0f, 0f, 0f, 255f,
-            0f, -1f, 0f, 0f, 255f,
-            0f, 0f, -1f, 0f, 255f,
-            0f, 0f, 0f, 1f, 0f,
-        )))
-
-        fun formatDistance(meters: Int) =
-            if (meters < 1000) "$meters m" else String.format(Locale.GERMANY, "%.1f km", meters / 1000f)
-
-        fun formatDuration(seconds: Int): String {
-            val minutes = seconds / 60
-            return if (minutes < 60) "$minutes phút" else "${minutes / 60} giờ ${minutes % 60} phút"
-        }
     }
+}
+
+/** Các trang vẽ lại mỗi giây; chỉ chạm vào View khi chữ thật sự đổi, để trình đọc màn hình không bị nhắc liên tục. */
+internal fun Activity.show(id: Int, value: CharSequence) {
+    val view = requireViewById<TextView>(id)
+    if (view.text.toString() != value.toString()) view.text = value
 }

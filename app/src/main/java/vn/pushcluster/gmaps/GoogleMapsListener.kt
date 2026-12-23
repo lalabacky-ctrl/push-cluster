@@ -24,16 +24,24 @@ class GoogleMapsListener : NotificationListenerService() {
     /** Khoá của thông báo đang dẫn đường. */
     private var session: String? = null
     private var logged: String? = null
+    private val others = HashSet<String>()
 
     override fun onListenerConnected() {
+        current = this
         Diag.log("Bắt đầu theo dõi thông báo Google Maps")
         // Vẽ sẵn bộ mũi tên mẫu ở luồng nền, để chỉ dẫn đầu tiên không phải chờ.
         thread(name = "arrows") { app.arrows }
+        rescan()
+    }
+
+    /** Đọc lại từ đầu các thông báo đang hiện, sau khi người dùng đổi app bản đồ. */
+    fun rescan() {
+        end("Bỏ chỉ dẫn cũ")
         activeNotifications?.forEach(::onNotificationPosted)
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        if (sbn.packageName != GOOGLE_MAPS) return
+        if (!app.maps.isMaps(sbn.packageName)) return noteOther(sbn)
         val n = sbn.notification
         val ongoing = n.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE) != 0
         val info = if (ongoing) readSafely(n) else null
@@ -48,11 +56,19 @@ class GoogleMapsListener : NotificationListenerService() {
         app.controller.show(info)
     }
 
+    /** App khác đang dẫn đường: chỉ ghi lại tên, phòng khi đó chính là Google Maps mà app không nhận ra. */
+    private fun noteOther(sbn: StatusBarNotification) {
+        if (sbn.notification.category == Notification.CATEGORY_NAVIGATION && others.add(sbn.packageName)) {
+            Diag.log("Bỏ qua thông báo dẫn đường của ${sbn.packageName}")
+        }
+    }
+
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         if (sbn.key == session) end("Google Maps đã dừng dẫn đường")
     }
 
     override fun onListenerDisconnected() {
+        current = null
         end("Mất quyền theo dõi thông báo")
         requestRebind(ComponentName(this, javaClass))
     }
@@ -115,6 +131,8 @@ class GoogleMapsListener : NotificationListenerService() {
     private val matches = LruCache<String, Optional<ArrowClassifier.Match>>(100)
 
     companion object {
-        const val GOOGLE_MAPS = "com.google.android.apps.maps"
+        /** Dịch vụ đang chạy, do hệ thống tạo ra; null khi chưa được cấp quyền. */
+        var current: GoogleMapsListener? = null
+            private set
     }
 }

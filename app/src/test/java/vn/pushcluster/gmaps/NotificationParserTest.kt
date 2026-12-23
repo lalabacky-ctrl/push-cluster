@@ -3,6 +3,7 @@ package vn.pushcluster.gmaps
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import vn.pushcluster.nav.Maneuver.*
 import vn.pushcluster.nav.NavInfo
@@ -69,6 +70,15 @@ class NotificationParserTest {
         assertEquals("Đang định tuyến lại…", status.text)
         assertFalse(parse("Đang chia sẻ vị trí của bạn", "Google Maps", icon = IconGuess(ARRIVE, taught = false))!!.isGuidance)
         assertFalse(parse("Đang tải bản đồ ngoại tuyến xuống", "35%")!!.isGuidance)
+    }
+
+    @Test fun tripSummaryIsEnoughOnlyWithAnArrow() {
+        val straight = IconGuess(STRAIGHT, taught = false)
+        assertEquals(NavInfo(STRAIGHT, null, "Bến Thành", null, 60 * 60), parse("về hướng Bến Thành", "3:00 CH", icon = straight))
+        assertTrue(parse("về hướng Bến Thành", "3:00 CH", icon = straight)!!.isGuidance)
+        assertTrue(parse("về hướng Bến Thành", "12 phút · 3,4 km")!!.isGuidance)
+        assertFalse(parse("Đang chia sẻ vị trí của bạn", "Đến 3:00 CH")!!.isGuidance)
+        assertFalse(parse("Đang chia sẻ vị trí của bạn", "Đến 3:00 CH", icon = IconGuess(ARRIVE, taught = false))!!.isGuidance)
     }
 
     @Test fun emptyNotification() {
