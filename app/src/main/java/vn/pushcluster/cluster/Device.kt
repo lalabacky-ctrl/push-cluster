@@ -13,8 +13,12 @@ internal class Device(vendorModel: String, buildModel: String = vendorModel) {
     /** Đời xe chưa rõ cluster nghe cách nào: Sunray 1.4.7 không biết tới, phần mềm cũng chưa soi. */
     val unknown = !takesPackets && vendorModel !in setOf("IHU623G", "IHU624G", "IHU628G", "IHU634G")
 
-    /** Số ký tự ô tên đường trên cluster hiện được cùng lúc. */
-    val textWindow = if (vendorModel == "IHU628G" || vendorModel == "IHU634G") 13 else 6
+    /** Số ký tự ô tên đường trên cluster hiện được cùng lúc, theo Sunray. IHU689G thì xe tự gửi nguyên cả tên. */
+    val textWindow = when {
+        takesPackets -> NaviPacket.MAX_CHARS
+        vendorModel == "IHU628G" || vendorModel == "IHU634G" -> 13
+        else -> 6
+    }
 
     /** Sunray chỉ gửi ra kính lái ở IHU623G. */
     val hasHud = buildModel == "IHU623G"

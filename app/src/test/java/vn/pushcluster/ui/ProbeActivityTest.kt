@@ -16,6 +16,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowAlertDialog
 import vn.pushcluster.R
 import vn.pushcluster.app
+import vn.pushcluster.cluster.ClusterProbe
 import vn.pushcluster.cluster.Route
 import vn.pushcluster.nav.Maneuver
 import java.time.Duration
@@ -33,7 +34,7 @@ class ProbeActivityTest {
         assertTrue(app.probe.running)
         assertEquals(listOf("1", "2", "3"), numbers().map { it.text.toString() })
         assertTrue(text(R.id.probe_state), "kiểu 1" in text(R.id.probe_state))
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(5))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ClusterProbe.TURN_MS))
         assertTrue(text(R.id.probe_state), "kiểu 2" in text(R.id.probe_state))
 
         numbers()[2].performClick()

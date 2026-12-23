@@ -24,6 +24,8 @@ class RoutesTest {
 
     private fun auto(model: String) = Routes(context, prefs, Device(model)).auto.map { it.title }
 
+    private fun advance(ms: Int) = repeat(ms / 100) { writePackets(); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100)) }
+
     @Before @After fun reset() {
         Car.available = false
         Car.properties.run { values.clear(); written.clear() }
@@ -44,15 +46,15 @@ class RoutesTest {
         Car.properties.values[PrivateCan.SIGNAL_ID] = ByteArray(0)
         val routes = Routes(context, prefs, Device("IHU689G"))
         val controller = ClusterController(prefs, routes.all, routes.auto)
-        controller.show(NavInfo(Maneuver.RIGHT, 300, "Lê Lợi", 3400, 720))
-        repeat(30) { writePackets(); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100)) }
+        controller.show(NavInfo(Maneuver.RIGHT, 300, "Đường Nguyễn Trãi", 3400, 720))
+        advance(3_000)
         assertEquals("Mũi tên và ô tên bài hát", controller.active?.title)
         val written = Car.properties.written.map { it as ByteArray }
-        assertEquals("mũi tên 3, 300 m, còn 3,4 km 12 phút, 'Le Loi'", written.filter { it[0].toInt() == 3 }.map(::readNavi).distinct().single())
-        assertEquals(listOf("→ 300 m Re phai", "Le Loi"), written.filter { it[0].toInt() == 1 }.map(::readSong).distinct().single().take(2))
+        assertEquals("tên đường gửi nguyên cả câu, không chạy chữ", "mũi tên 3, 300 m, còn 3,4 km 12 phút, 'Duong Nguyen Trai'", written.filter { it[0].toInt() == 3 }.map(::readNavi).distinct().single())
+        assertEquals(listOf("→ 300 m Re phai", "Duong Nguyen Trai"), written.filter { it[0].toInt() == 1 }.map(::readSong).distinct().single().take(2))
         assertEquals(emptyList<String>(), DimInteraction.calls)
         controller.clear()
-        repeat(10) { writePackets(); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100)) }
+        advance(1_000)
         assertEquals("xoá xong thì không còn gì để lại", null, prefs.drawing)
     }
 
@@ -61,7 +63,7 @@ class RoutesTest {
         val routes = Routes(context, prefs, Device("IHU689G"))
         val controller = ClusterController(prefs, routes.all, routes.auto)
         controller.show(NavInfo(Maneuver.RIGHT, 300, "Lê Lợi", 3400, 720))
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(8))
+        advance(1_000)
         assertEquals("Trực tiếp", controller.active?.title)
         controller.clear()
     }

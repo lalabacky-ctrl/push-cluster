@@ -79,7 +79,9 @@ class ClusterProbe internal constructor(private val controller: ClusterControlle
                 switchTo(ready.firstOrNull { last == null || it > last } ?: ready.firstOrNull())
                 turnAt = now
             }
-            current?.let { routes.all.getValue(it).show(pattern(it, step = ((now - turnAt) / STEP_MS).toInt())) }
+            // Nhịp đầu để trống, chờ cách trước gửi nốt lời kết.
+            val step = ((now - turnAt) / STEP_MS).toInt()
+            if (step > 0) current?.let { routes.all.getValue(it).show(pattern(it, step)) }
             screens = routes.display.showGrid()
             handler.postDelayed(this, STEP_MS)
         }
@@ -102,8 +104,8 @@ class ClusterProbe internal constructor(private val controller: ClusterControlle
     companion object {
         const val STEP_MS = 1_000L
 
-        /** Đủ để cluster kịp chuyển cảnh và người ngồi trong xe kịp đọc số. */
-        const val TURN_MS = 5_000L
+        /** Một nhịp trống, rồi 5 giây để cluster kịp chuyển cảnh và người ngồi trong xe kịp đọc số. */
+        const val TURN_MS = 6_000L
 
         /** Tự dừng, phòng khi người dùng bỏ quên. */
         const val LIMIT_MS = 5 * 60_000L

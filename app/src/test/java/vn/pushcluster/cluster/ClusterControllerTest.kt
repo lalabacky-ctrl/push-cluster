@@ -45,9 +45,9 @@ class ClusterControllerTest {
     @Test fun fallsBackWhenThePreferredSinkIsMissingOrTooSlow() {
         preferred.state = State.CONNECTING
         controller.show(turn)
-        advance(2_500)
+        advance(9_500)
         assertNull("chờ đường ưu tiên kết nối", controller.active)
-        advance(1_000)
+        advance(500)
         assertSame(fallback, controller.active)
 
         preferred.state = State.READY
@@ -90,7 +90,28 @@ class ClusterControllerTest {
 
         controller.restart()
         assertEquals("xe báo vừa mở", 2, preferred.clears)
-        assertEquals(turn, preferred.shown.last())
+        advance(500)
+        assertEquals(sent + 2, preferred.shown.size)
+    }
+
+    /** Lời kết của phiên cũ được gửi dần; phiên mới mở ngay thì bị lời kết đó đóng mất. */
+    @Test fun newSessionWaitsForTheOldOneToClose() {
+        preferred.state = State.MISSING
+        controller.show(turn)
+        assertEquals("chưa có gì để chờ", 1, fallback.shown.size)
+        preferred.state = State.READY
+        controller.refresh()
+        assertEquals(1, fallback.clears)
+        controller.show(turn.copy(distanceMeters = 90))
+        assertEquals("vừa đổi đường", emptyList<NavInfo>(), preferred.shown)
+        advance(500)
+        assertEquals(listOf(90), preferred.shown.map { it.distanceMeters })
+
+        controller.clear()
+        controller.show(turn.copy(distanceMeters = 80))
+        assertEquals("vừa hết dẫn đường đã có chuyến mới", 1, preferred.shown.size)
+        advance(500)
+        assertEquals(80, preferred.shown.last().distanceMeters)
     }
 
     @Test fun guidanceLeftBehindByACrashIsErasedAtTheNextStart() {
@@ -176,6 +197,7 @@ class ClusterControllerTest {
 
         prefs.enabled = true
         controller.refresh()
+        advance(500)
         assertEquals("bật lại thì đẩy tiếp chỉ dẫn hiện tại", turn, preferred.shown.last())
     }
 
@@ -199,6 +221,8 @@ class ClusterControllerTest {
         controller.show(turn.copy(distanceMeters = 90))
         assertNull("chỉ dẫn mới không chen vào lúc đang dò", controller.active)
         controller.paused = false
+        assertEquals("chờ bên dò đóng xong", 100, preferred.shown.last().distanceMeters)
+        advance(500)
         assertEquals(90, preferred.shown.last().distanceMeters)
     }
 

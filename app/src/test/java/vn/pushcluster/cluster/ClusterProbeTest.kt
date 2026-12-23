@@ -36,6 +36,7 @@ class ClusterProbeTest {
         assertEquals("chỉ có ECARX thì dò ba cách", listOf(Route.CARD, Route.PARTS, Route.SESSION), app.probe.ready())
         for (route in listOf(Route.CARD, Route.PARTS, Route.SESSION, Route.CARD)) {
             assertEquals(route, app.probe.current)
+            assertFalse("nhịp đầu chỉ để cách trước đóng xong", calls().any { "KIEU" in it })
             advance(ClusterProbe.TURN_MS - 1)
             val calls = calls()
             val meters = calls.filter { "updateNavigationInfo(status=2" in it || "updateNavigationInfo(status=1" in it || "NextGuidancePoint(" in it }
@@ -46,6 +47,7 @@ class ClusterProbeTest {
             assertEquals("số lẻ rẽ phải, số chẵn rẽ trái", route.number % 2 == 1, calls.any { "103" in it })
             advance(1)
         }
+        advance(ClusterProbe.STEP_MS)
         calls()
 
         app.probe.stop()

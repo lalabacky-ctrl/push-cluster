@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Looper
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,6 +18,8 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import vn.pushcluster.BuildConfig
+import vn.pushcluster.ListenerAccess
 import vn.pushcluster.app
 import vn.pushcluster.gmaps.GoogleMapsListener
 import vn.pushcluster.nav.Maneuver
@@ -84,6 +87,17 @@ class KeepAliveTest {
         repeat(8) { advance(10_000); states += context.packageManager.getComponentEnabledSetting(listener) }
         val healedAt = states.indexOf(PackageManager.COMPONENT_ENABLED_STATE_ENABLED)
         assertTrue("$states", healedAt in 5..7)
+        service.onDestroy()
+    }
+
+    /** Gỡ app rồi cài lại ngay: Android nối phần đọc thông báo theo hẹn cũ, dù quyền đã bị xoá. */
+    @Test fun connectedListenerWithoutPermissionGetsItBack() {
+        val reader = Robolectric.setupService(GoogleMapsListener::class.java).apply { onListenerConnected() }
+        val service = Robolectric.setupService(GuardService::class.java)
+        assertFalse(ListenerAccess.granted(context))
+        advance(20_000)
+        assertEquals("chỉ bản hệ thống tự cấp được", BuildConfig.SYSTEM_UID, ListenerAccess.granted(context))
+        reader.onListenerDisconnected()
         service.onDestroy()
     }
 

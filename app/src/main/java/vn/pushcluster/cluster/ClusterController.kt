@@ -16,6 +16,7 @@ class ClusterController(private val prefs: Prefs, val routes: Map<Route, Cluster
     private var test: NavInfo? = null
     private var testStartedAt = 0L
     private var startedAt = 0L
+    private var closedAt = -TICK_MS
     private var slept = sleepTime()
 
     /** Đường đang thực sự đẩy. */
@@ -35,9 +36,13 @@ class ClusterController(private val prefs: Prefs, val routes: Map<Route, Cluster
     /** Mũi tên đang được vẽ thử. */
     val testing: Maneuver? get() = test?.maneuver
 
-    /** Nhường cluster cho [ClusterProbe]. */
+    /** Nhường cluster cho [ClusterProbe]. Lúc nhận lại, bên dò cũng vừa gửi lời kết như khi [close]. */
     var paused = false
-        set(value) { field = value; refresh() }
+        set(value) {
+            field = value
+            closedAt = SystemClock.elapsedRealtime()
+            refresh()
+        }
 
     /** Được gọi mỗi khi chỉ dẫn hoặc đường đẩy thay đổi. */
     val listeners = CopyOnWriteArraySet<() -> Unit>()
@@ -84,8 +89,15 @@ class ClusterController(private val prefs: Prefs, val routes: Map<Route, Cluster
 
     /** Mở lại phiên dẫn đường từ đầu: xe vừa tắt rồi mở lại thì cụm đồng hồ đã quên phiên cũ. */
     fun restart() {
-        active?.clear()
+        close()
         refresh()
+    }
+
+    /** Đóng phiên đang vẽ. Lời kết được gửi dần tới cluster, nên phiên sau phải chờ một nhịp kẻo bị nó đóng mất. */
+    private fun close() {
+        val sink = active ?: return
+        sink.clear()
+        closedAt = SystemClock.elapsedRealtime()
     }
 
     private fun changed() = listeners.forEach { it() }
@@ -103,7 +115,7 @@ class ClusterController(private val prefs: Prefs, val routes: Map<Route, Cluster
         override fun run() {
             val info = current()
             val now = SystemClock.elapsedRealtime()
-            if (sleepTime() - slept > NAP_MS) active?.clear()
+            if (sleepTime() - slept > NAP_MS) close()
             slept = sleepTime()
             if (info == null) startedAt = 0 else if (startedAt == 0L) startedAt = now
             val sink = when {
@@ -117,8 +129,10 @@ class ClusterController(private val prefs: Prefs, val routes: Map<Route, Cluster
                 changed()
             }
             if (info == null) return
-            sink?.show(info)
-            if (info === BLANK && sink != null) live = null // nhịp sau sẽ đóng phiên trống này
+            if (sink != null && now - closedAt >= TICK_MS) {
+                sink.show(info)
+                if (info === BLANK) live = null // nhịp sau sẽ đóng phiên trống này
+            }
             handler.postDelayed(this, TICK_MS)
         }
     }
@@ -127,7 +141,7 @@ class ClusterController(private val prefs: Prefs, val routes: Map<Route, Cluster
     private fun switchTo(sink: ClusterSink?) {
         active?.let {
             val reachable = it.state == ClusterSink.State.READY
-            it.clear()
+            close()
             if (reachable) prefs.drawing = null
         }
         active = sink
@@ -137,7 +151,7 @@ class ClusterController(private val prefs: Prefs, val routes: Map<Route, Cluster
     /** Đường đã vẽ chỉ dẫn còn sót. */
     private fun painter() = (auto + routes.values).firstOrNull { it.title == prefs.drawing }
 
-    /** Đường ưu tiên được chờ kết nối vài giây trước khi chuyển sang đường dự phòng. */
+    /** Đường ưu tiên được chờ kết nối một lúc trước khi chuyển sang đường dự phòng. */
     private fun pick(waited: Long): ClusterSink? {
         for (sink in routes[prefs.route]?.let(::listOf) ?: auto) {
             sink.connect()
@@ -157,7 +171,9 @@ class ClusterController(private val prefs: Prefs, val routes: Map<Route, Cluster
 
         /** Mét mỗi giây. */
         private const val TEST_SPEED = 10
-        private const val PREFERRED_WAIT_MS = 3_000L
+
+        /** Lúc xe vừa mở, máy bận nên dịch vụ xe trả lời chậm. */
+        private const val PREFERRED_WAIT_MS = 10_000L
 
         /** Chờ cluster kết nối chừng này để xoá chỉ dẫn cũ, quá thì để lần mở app sau. */
         private const val ERASE_LIMIT_MS = 60_000L

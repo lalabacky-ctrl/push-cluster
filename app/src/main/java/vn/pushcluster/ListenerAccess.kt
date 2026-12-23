@@ -27,8 +27,9 @@ object ListenerAccess {
     fun keepRunning(context: Context) {
         val now = SystemClock.elapsedRealtime()
         when {
-            GoogleMapsListener.current != null -> missingSince = 0
+            // Đang chạy cũng chưa chắc có quyền: gỡ app rồi cài lại ngay thì Android vẫn nối lại, nhưng không đưa thông báo.
             !granted(context) -> grantSelf(context)
+            GoogleMapsListener.current != null -> missingSince = 0
             missingSince == 0L -> missingSince = now
             now - missingSince >= PATIENCE_MS -> {
                 Diag.log("Phần đọc thông báo không chạy, đang nối lại")
