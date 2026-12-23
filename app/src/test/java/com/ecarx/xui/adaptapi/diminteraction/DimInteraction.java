@@ -14,7 +14,11 @@ public class DimInteraction implements IConnectable, INaviInteraction {
     /** Tên lệnh sẽ báo lỗi. */
     public static String failing;
 
+    /** Mức của phần dẫn đường trên cluster: 1 là tắt, 2 là gọn. */
+    public static int naviMode = 2;
+
     public IConnectWatcher watcher;
+    public INavigationInteractionCallback callback;
 
     public static DimInteraction create(Context context) {
         last = new DimInteraction();
@@ -25,7 +29,17 @@ public class DimInteraction implements IConnectable, INaviInteraction {
         return available ? this : null;
     }
 
-    private static void record(String name, Object... args) {
+    public DimInteraction getDimMenuInteraction() { return this; }
+
+    public int getNaviMode() { return naviMode; }
+
+    public boolean switchNaviMode(int mode) {
+        record("switchNaviMode", mode);
+        naviMode = mode;
+        return true;
+    }
+
+    protected static void record(String name, Object... args) {
         if (name.equals(failing)) throw new IllegalStateException("DIM hỏng");
         List<String> texts = new ArrayList<>();
         for (Object a : args) texts.add(String.valueOf(a));
@@ -37,6 +51,11 @@ public class DimInteraction implements IConnectable, INaviInteraction {
     @Override public void notifyNavigationStatus(int status) { record("notifyNavigationStatus", status); }
     @Override public void updateTurnByTurnArrow(int turnId) { record("updateTurnByTurnArrow", turnId); }
     @Override public void updateDistanceToNextGuidancePoint(int meters) { record("updateDistanceToNextGuidancePoint", meters); }
+    @Override public void updateDistanceToDestination(int meters) { record("updateDistanceToDestination", meters); }
+    @Override public void updateTotalDistanceToDestination(int meters) { record("updateTotalDistanceToDestination", meters); }
+    @Override public void updateETA(int seconds) { record("updateETA", seconds); }
+    @Override public void registerNavigationInteractionCallback(INavigationInteractionCallback callback) { this.callback = callback; }
+    @Override public void unregisterNavigationInteractionCallback(INavigationInteractionCallback callback) { if (this.callback == callback) this.callback = null; }
     @Override public void updateNextGuidancePointName(String name) { record("updateNextGuidancePointName", name); }
     @Override public void updateDriveDirection(int direction) { record("updateDriveDirection", direction); }
     @Override public void notifyTurnByTurnStarted() { record("notifyTurnByTurnStarted"); }

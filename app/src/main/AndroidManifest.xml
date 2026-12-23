@@ -4,6 +4,8 @@
 
     <!-- Cố ý không xin quyền INTERNET: app đọc thông báo và lộ trình nên không được phép gửi đi đâu. -->
     <uses-permission android:name="ecarx.oem.permission.OPENAPI_NAVI_PERMISSION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <queries>
         <package android:name="com.dmkcv.sunray" />
@@ -22,8 +24,15 @@
         android:theme="@style/AppTheme"
         tools:ignore="DataExtractionRules">
 
+        <!-- Không phải máy nào cũng có; chỉ để đọc tín hiệu của xe trong lúc dò cluster. -->
+        <uses-library
+            android:name="android.car"
+            android:required="false" />
+
+        <!-- Không hiện trong danh sách app gần đây, để nút dọn tất cả của xe không dừng nhầm app. -->
         <activity
             android:name=".ui.MainActivity"
+            android:excludeFromRecents="true"
             android:exported="true"
             android:launchMode="singleTask"
             android:resizeableActivity="true">
@@ -35,6 +44,22 @@
 
         <activity android:name=".ui.ProbeActivity" android:resizeableActivity="true" />
         <activity android:name=".ui.ReportActivity" android:resizeableActivity="true" />
+
+        <service android:name=".system.GuardService" />
+
+        <!-- Ai gửi cũng được: app chỉ khởi động và vẽ lại chỉ dẫn đang có. -->
+        <receiver
+            android:name=".system.WakeReceiver"
+            android:exported="true"
+            tools:ignore="ExportedReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <!-- Đầu xe ECARX báo xe vừa mở, kể cả khi máy chỉ ngủ chứ không tắt. -->
+                <action android:name="android.intent.action.ACTION_BOOT_HU" />
+            </intent-filter>
+        </receiver>
 
         <service
             android:name=".gmaps.GoogleMapsListener"

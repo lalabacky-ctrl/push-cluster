@@ -3,6 +3,7 @@ package vn.pushcluster.ui
 import android.os.Looper
 import android.widget.TextView
 import com.ecarx.xui.adaptapi.diminteraction.DimInteraction
+import com.geely.os.diminteraction.GlyDimInteraction
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -20,8 +21,8 @@ import java.time.Duration
 class ReportActivityTest {
     private val main = shadowOf(Looper.getMainLooper())
 
-    @Before fun notConnectedYet() { DimInteraction.available = false }
-    @After fun reset() { DimInteraction.available = true }
+    @Before fun notConnectedYet() { DimInteraction.available = false; GlyDimInteraction.available = true }
+    @After fun reset() { DimInteraction.available = true; GlyDimInteraction.available = false }
 
     private fun open() = Robolectric.buildActivity(ReportActivity::class.java).setup().get().requireViewById<TextView>(R.id.report_text)
 
@@ -41,13 +42,13 @@ class ReportActivityTest {
         DimInteraction.available = true
         main.idleFor(Duration.ofMillis(300))
         val text = report.await()
-        assertTrue(text, "Trực tiếp (ECARX): đã kết nối" in text)
+        assertTrue(text, "\nECARX: đã kết nối" in text)
     }
 
     @Test fun stillReportsWhenTheClusterNeverAnswers() {
         val report = open()
         main.idleFor(Duration.ofSeconds(4))
         val text = report.await()
-        assertTrue(text, "Trực tiếp (ECARX): có sẵn, chưa kết nối" in text)
+        assertTrue(text, "\nECARX: có sẵn, chưa kết nối" in text)
     }
 }

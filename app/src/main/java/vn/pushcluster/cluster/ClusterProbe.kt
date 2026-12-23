@@ -4,23 +4,26 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import vn.pushcluster.Diag
+import vn.pushcluster.diag.CarSignals
 import vn.pushcluster.diag.SystemLog
 import vn.pushcluster.nav.Maneuver
 import vn.pushcluster.nav.NavInfo
 
 /**
- * Dò xem cluster nghe theo kiểu nào. Mỗi kiểu mang một dấu hiệu riêng, nhìn cluster là biết:
- *
- * - rẽ phải, 1xx m: gói dẫn đường, cách Sunray dùng cho cluster;
- * - rẽ trái, 2xx m: ba lệnh rời, cách Sunray dùng cho HUD;
- * - chữ "1A"…"1I": cluster là một màn hình phụ của Android.
+ * Dò xem cluster nghe theo cách nào: phát lần lượt từng [Route] dùng được, số mét luôn bắt đầu bằng số của
+ * cách đó. Cùng lúc, mọi màn hình phụ của Android hiện chữ "1A"…"1I", phòng khi cluster là một màn hình như vậy.
  */
-class ClusterProbe(private val controller: ClusterController, private val ecarx: EcarxDimSink, private val display: DisplaySink) {
+class ClusterProbe internal constructor(private val controller: ClusterController, private val routes: Routes, private val signals: CarSignals) {
     private val handler = Handler(Looper.getMainLooper())
     private val log = SystemLog()
     private var startedAt = 0L
+    private var turnAt = 0L
 
     val running: Boolean get() = startedAt != 0L
+
+    /** Cách đang phát; null khi chưa cách nào dùng được. */
+    var current: Route? = null
+        private set
 
     /** Số màn hình phụ đang có chữ thử. */
     var screens = 0
@@ -33,12 +36,23 @@ class ClusterProbe(private val controller: ClusterController, private val ecarx:
     /** Nhật ký hệ thống liên quan, ghi trong lần dò gần nhất. */
     val systemLog: List<String> get() = log.lines()
 
+    /** Tín hiệu dẫn đường của xe trong lần dò gần nhất. */
+    val carSignals: List<String> get() = signals.lines()
+
+    /** Những cách dùng được trên xe này, trừ vẽ lên màn hình phụ vì cách đó dò bằng chữ. */
+    fun ready(): List<Route> = routes.all.filter { (route, sink) ->
+        sink.connect()
+        route != Route.SCREEN && sink.state == ClusterSink.State.READY
+    }.keys.sorted()
+
     fun start() {
         if (running) return
         Diag.log("Bắt đầu dò cluster")
         controller.paused = true
         startedAt = SystemClock.elapsedRealtime()
         log.start()
+        signals.start()
+        routes.ecarx.listen(true)
         step.run()
     }
 
@@ -46,8 +60,10 @@ class ClusterProbe(private val controller: ClusterController, private val ecarx:
         if (!running) return
         startedAt = 0
         handler.removeCallbacks(step)
-        ecarx.clear()
-        display.hideGrid()
+        switchTo(null)
+        routes.display.hideGrid()
+        routes.ecarx.listen(false)
+        signals.stop()
         log.stop()
         controller.paused = false
         Diag.log("Ngừng dò cluster")
@@ -55,23 +71,39 @@ class ClusterProbe(private val controller: ClusterController, private val ecarx:
 
     private val step: Runnable = object : Runnable {
         override fun run() {
-            val elapsed = SystemClock.elapsedRealtime() - startedAt
-            if (elapsed >= LIMIT_MS) return stop()
-            // Số giảm dần như khi xe đang chạy, phòng khi cluster chỉ vẽ lúc dữ liệu thay đổi.
-            val meters = 99 - (elapsed / STEP_MS % 100).toInt()
-            // Hai kiểu có thể dùng chung một ô trên cluster, nên luân phiên thay vì gửi chồng lên nhau.
-            if (elapsed / TURN_MS % 2 == 0L) ecarx.push(card = pattern(Maneuver.RIGHT, 100 + meters, "KIEU 1"), hud = null)
-            else ecarx.push(card = null, hud = pattern(Maneuver.LEFT, 200 + meters, "KIEU 2"))
-            screens = display.showGrid()
+            val now = SystemClock.elapsedRealtime()
+            if (now - startedAt >= LIMIT_MS) return stop()
+            val last = current
+            if (last == null || now - turnAt >= TURN_MS) {
+                val ready = ready()
+                switchTo(ready.firstOrNull { last == null || it > last } ?: ready.firstOrNull())
+                turnAt = now
+            }
+            current?.let { routes.all.getValue(it).show(pattern(it, step = ((now - turnAt) / STEP_MS).toInt())) }
+            screens = routes.display.showGrid()
             handler.postDelayed(this, STEP_MS)
         }
     }
 
-    private fun pattern(maneuver: Maneuver, meters: Int, text: String) = NavInfo(maneuver, meters, text, 12_500, 25 * 60)
+    private fun switchTo(route: Route?) {
+        current?.let { routes.all.getValue(it).clear() }
+        current = route
+    }
+
+    /** Số mét giảm dần như khi xe đang chạy, nhưng cluster có làm tròn thì chữ số đầu vẫn không đổi. */
+    private fun pattern(route: Route, step: Int) = NavInfo(
+        maneuver = if (route.number % 2 == 1) Maneuver.RIGHT else Maneuver.LEFT,
+        distanceMeters = route.number * 100 + 40 - 5 * step,
+        text = "KIEU ${route.number}",
+        remainingMeters = 12_500,
+        remainingSeconds = 25 * 60,
+    )
 
     companion object {
         const val STEP_MS = 1_000L
-        const val TURN_MS = 6_000L
+
+        /** Đủ để cluster kịp chuyển cảnh và người ngồi trong xe kịp đọc số. */
+        const val TURN_MS = 5_000L
 
         /** Tự dừng, phòng khi người dùng bỏ quên. */
         const val LIMIT_MS = 5 * 60_000L

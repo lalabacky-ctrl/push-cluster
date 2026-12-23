@@ -20,8 +20,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import vn.pushcluster.Diag
-import vn.pushcluster.Prefs
 import vn.pushcluster.app
+import vn.pushcluster.cluster.Route
 import vn.pushcluster.nav.Maneuver
 import vn.pushcluster.nav.NavInfo
 import java.io.File
@@ -35,7 +35,7 @@ class GoogleMapsListenerTest {
 
     @Before fun reset() {
         DimInteraction.calls.clear()
-        app.prefs.route = Prefs.Route.ECARX
+        app.prefs.route = Route.CARD
     }
 
     private fun icon(name: String): Bitmap = BitmapFactory.decodeFile(File("src/main/assets/maneuvers/$name.png").path)

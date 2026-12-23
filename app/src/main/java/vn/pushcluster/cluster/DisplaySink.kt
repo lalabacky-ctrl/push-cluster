@@ -30,7 +30,7 @@ class DisplaySink(private val context: Context, private val prefs: Prefs) : Clus
     /** Một ô trong lưới 3×3 của một màn hình phụ. */
     data class Spot(val screen: String, val cell: Int)
 
-    override val title = "Màn hình phụ"
+    override val title = Route.SCREEN.label
     override val state: ClusterSink.State
         get() = when {
             prefs.spot == null -> ClusterSink.State.MISSING
@@ -73,8 +73,6 @@ class DisplaySink(private val context: Context, private val prefs: Prefs) : Clus
         card?.let(::detach)
         card = null
     }
-
-    override fun disconnect() = clear()
 
     /** Phủ nhãn các ô lên mọi màn hình phụ. Trả về số màn hình vẽ được. */
     fun showGrid(): Int {

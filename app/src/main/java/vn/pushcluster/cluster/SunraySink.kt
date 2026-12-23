@@ -20,7 +20,7 @@ import vn.pushcluster.nav.NavInfo
  * "Instrument cluster output".
  */
 class SunraySink(private val context: Context, private val prefs: Prefs) : ClusterSink {
-    override val title = "Qua Sunray"
+    override val title = Route.SUNRAY.label
 
     /** Mục này tắt thì Sunray vẫn nhận gói và trả lời như thường, chỉ là không vẽ. */
     override val hint = "Cluster không hiện gì? Trong Sunray, bật Preferences → Navigation on cluster → Instrument cluster output. " +
@@ -85,11 +85,6 @@ class SunraySink(private val context: Context, private val prefs: Prefs) : Clust
         binder?.let { transact(it, CLEAR) { writeString(SOURCE) } }
     }
 
-    override fun disconnect() {
-        clear()
-        unbind()
-    }
-
     private fun unbind() {
         binder = null
         bound = false
@@ -115,7 +110,7 @@ class SunraySink(private val context: Context, private val prefs: Prefs) : Clust
         writeInt(info.remainingMeters ?: 0)
         writeInt(info.remainingSeconds ?: 0)
         writeString(null) // đường đang đi
-        writeString(if (prefs.stripDiacritics) ClusterText.stripDiacritics(info.text) else info.text) // đường kế tiếp
+        writeString(info.clusterText(prefs)) // đường kế tiếp
         writeString(null) // biển chỉ đường: số hiệu đường
         writeString(null) // biển chỉ đường: lối ra
         writeString(null) // biển chỉ đường: địa danh

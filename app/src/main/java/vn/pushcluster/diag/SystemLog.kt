@@ -68,7 +68,7 @@ internal class SystemLog {
         const val LINE_LIMIT = 170
         val format = Regex("""([VDIWEF])/(.*?)\s*\(\s*(\d+)\): (.*)""")
         val digits = Regex("""\d+""")
-        val relevant = Regex("""navi(?!gationBar)|(?<!push)cluster|adaptapi|\bdim\b|dim(?:interaction|service|manager)|\bhud\b|turnbyturn|guidance""", RegexOption.IGNORE_CASE)
+        val relevant = Regex("""navi(?!gationBar)|(?<!push)cluster|adaptapi|\bdim\b|dim(?:interaction|service|manager)|\bhud\b|turnbyturn|guidance|CmdSmd|composeMcuData""", RegexOption.IGNORE_CASE)
         val ignored = setOf("PushCluster", "OpenGLRenderer", "Choreographer", "chatty", "libEGL", "ViewRootImpl", "ConfigStore")
         val noise = Regex("""GC freed|HostConnection|eglMakeCurrent|eglCreateContext|handleWindowVisibility""")
     }

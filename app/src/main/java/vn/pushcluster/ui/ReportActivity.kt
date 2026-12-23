@@ -13,7 +13,6 @@ import android.widget.ImageView
 import android.widget.TextView
 import vn.pushcluster.R
 import vn.pushcluster.app
-import vn.pushcluster.cluster.ClusterSink
 import vn.pushcluster.diag.QrCodes
 import vn.pushcluster.diag.Report
 import vn.pushcluster.diag.UsbExport
@@ -38,11 +37,10 @@ class ReportActivity : Activity() {
         collect()
     }
 
-    /** Chưa đẩy gì thì ECARX có thể chưa nối; chờ nó tối đa 3 giây để báo cáo có danh sách hàm của xe. */
+    /** Chưa đẩy gì thì các đường có thể chưa nối; chờ tối đa 3 giây để báo cáo có đủ những gì xe có. */
     private fun collect(waits: Int = 12) {
         val app = app
-        app.ecarx.connect()
-        if (app.ecarx.state == ClusterSink.State.CONNECTING && waits > 0) {
+        if (!app.routes.survey() && waits > 0) {
             window.decorView.postDelayed({ if (!isDestroyed) collect(waits - 1) }, 250)
             return
         }
@@ -61,7 +59,7 @@ class ReportActivity : Activity() {
         val app = app
         thread(name = "usb") {
             val result = try {
-                UsbExport(app).save(lines, app.ecarx.api)?.let { getString(R.string.usb_saved, it.path) } ?: getString(R.string.usb_missing)
+                UsbExport(app).save(lines, app.routes.ecarx.api)?.let { getString(R.string.usb_saved, it.path) } ?: getString(R.string.usb_missing)
             } catch (e: IOException) {
                 getString(R.string.usb_failed, e.message)
             }

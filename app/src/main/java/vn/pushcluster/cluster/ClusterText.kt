@@ -1,5 +1,7 @@
 package vn.pushcluster.cluster
 
+import vn.pushcluster.Prefs
+import vn.pushcluster.nav.NavInfo
 import java.text.Normalizer
 
 internal object ClusterText {
@@ -9,6 +11,9 @@ internal object ClusterText {
     fun stripDiacritics(s: String): String =
         Normalizer.normalize(s, Normalizer.Form.NFD).replace(marks, "").replace('đ', 'd').replace('Đ', 'D')
 }
+
+/** Chữ gửi lên cluster, theo tuỳ chọn bỏ dấu của người dùng. */
+internal fun NavInfo.clusterText(prefs: Prefs) = if (prefs.stripDiacritics) ClusterText.stripDiacritics(text) else text
 
 /**
  * Chữ chạy: ô tên đường trên cluster chỉ hiện được vài ký tự nên phải cuộn. Hết mỗi vòng thì nghỉ

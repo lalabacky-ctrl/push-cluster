@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="admin_description">Khoá nút Buộc dừng để app luôn chạy. App không dùng quyền quản trị nào khác. Tắt mục “Luôn chạy” trong app thì quyền này được trả lại.</string>
+</resources>

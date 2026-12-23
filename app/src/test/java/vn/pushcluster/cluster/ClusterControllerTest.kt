@@ -4,12 +4,13 @@ import android.os.Looper
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
-import vn.pushcluster.BuildConfig
+import org.robolectric.shadows.ShadowSystemClock
 import vn.pushcluster.Prefs
 import vn.pushcluster.cluster.ClusterSink.State
 import vn.pushcluster.nav.Maneuver
@@ -19,12 +20,10 @@ import java.time.Duration
 @RunWith(RobolectricTestRunner::class)
 class ClusterControllerTest {
     private val prefs = Prefs(RuntimeEnvironment.getApplication())
-    private val ecarx = FakeSink("ecarx")
-    private val sunray = FakeSink("sunray")
-    private val display = FakeSink("display", State.MISSING)
-    private val controller = ClusterController(prefs, ecarx, sunray, display)
-    private val preferred = if (BuildConfig.SYSTEM_UID) ecarx else sunray
-    private val fallback = if (BuildConfig.SYSTEM_UID) sunray else ecarx
+    private val preferred = FakeSink("đẩy thẳng")
+    private val fallback = FakeSink("Sunray")
+    private val card = FakeSink("gói dẫn đường")
+    private val controller = ClusterController(prefs, mapOf(Route.CARD to card, Route.SUNRAY to fallback), listOf(preferred, fallback))
     private val turn = NavInfo(Maneuver.LEFT, 100, "Lê Lợi")
 
     private fun advance(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
@@ -62,7 +61,7 @@ class ClusterControllerTest {
     }
 
     @Test fun chosenRouteIsNeverReplaced() {
-        for ((route, chosen, other) in listOf(Triple(Prefs.Route.ECARX, ecarx, sunray), Triple(Prefs.Route.SUNRAY, sunray, ecarx))) {
+        for ((route, chosen) in listOf(Route.CARD to card, Route.SUNRAY to fallback)) {
             prefs.route = route
             chosen.state = State.MISSING
             controller.show(turn)
@@ -72,8 +71,93 @@ class ClusterControllerTest {
             advance(500)
             assertSame(chosen, controller.active)
             controller.clear()
-            assertEquals(emptyList<NavInfo>(), other.shown.also { chosen.shown.clear() })
         }
+        assertEquals(emptyList<NavInfo>(), preferred.shown)
+    }
+
+    @Test fun guidanceIsReopenedAfterTheCarSlept() {
+        controller.show(turn)
+        advance(2_000)
+        assertEquals(0, preferred.clears)
+        ShadowSystemClock.simulateDeepSleep(Duration.ofHours(8))
+        advance(500)
+        assertEquals("cụm đồng hồ đã quên phiên cũ", 1, preferred.clears)
+        assertSame(preferred, controller.active)
+        val sent = preferred.shown.size
+        advance(500)
+        assertEquals("chỉ mở lại một lần", 1, preferred.clears)
+        assertEquals(sent + 1, preferred.shown.size)
+
+        controller.restart()
+        assertEquals("xe báo vừa mở", 2, preferred.clears)
+        assertEquals(turn, preferred.shown.last())
+    }
+
+    @Test fun guidanceLeftBehindByACrashIsErasedAtTheNextStart() {
+        controller.show(turn)
+        assertEquals("app chết ở đây thì mũi tên còn nằm trên cluster", preferred.title, prefs.drawing)
+
+        val sink = FakeSink(preferred.title, State.CONNECTING)
+        val next = ClusterController(prefs, emptyMap(), listOf(sink))
+        next.eraseLeftover()
+        advance(2_000)
+        assertEquals("chờ cluster kết nối", emptyList<NavInfo>(), sink.shown)
+        sink.state = State.READY
+        advance(1_000)
+        assertEquals(listOf(null), sink.shown.map { it.distanceMeters })
+        assertEquals(1, sink.clears)
+        assertNull(next.active)
+        assertNull(prefs.drawing)
+
+        next.eraseLeftover()
+        advance(1_000)
+        assertEquals("xoá rồi thì thôi", 1, sink.shown.size)
+    }
+
+    @Test fun leftoverNeverHidesRealGuidance() {
+        prefs.drawing = preferred.title
+        preferred.state = State.CONNECTING
+        controller.eraseLeftover()
+        assertNull("màn hình của app không hiện chỉ dẫn trống", controller.shown)
+        controller.show(turn)
+        preferred.state = State.READY
+        advance(70_000)
+        assertEquals(setOf(turn), preferred.shown.toSet())
+        assertSame(preferred, controller.active)
+    }
+
+    @Test fun guidanceThatEndsWhileDisconnectedIsErasedLater() {
+        controller.show(turn)
+        preferred.state = State.CONNECTING
+        controller.clear()
+        val sent = preferred.shown.size
+        advance(5_000)
+        assertEquals(sent, preferred.shown.size)
+        assertEquals("đường khác không xoá hộ được", emptyList<NavInfo>(), fallback.shown)
+        preferred.state = State.READY
+        advance(1_000)
+        assertEquals("nối lại được thì mở phiên trống rồi đóng", sent + 1, preferred.shown.size)
+        assertEquals(2, preferred.clears)
+        assertNull(prefs.drawing)
+    }
+
+    @Test fun leftoverOfARemovedRouteIsIgnored() {
+        prefs.drawing = "đường của bản cũ"
+        controller.eraseLeftover()
+        advance(5_000)
+        assertEquals(emptyList<NavInfo>(), preferred.shown + fallback.shown)
+    }
+
+    @Test fun listenersHearAboutEveryChange() {
+        var heard = 0
+        val listener: () -> Unit = { heard++ }
+        controller.listeners += listener
+        controller.show(turn)
+        assertTrue(heard > 0)
+        controller.listeners -= listener
+        heard = 0
+        controller.clear()
+        assertEquals(0, heard)
     }
 
     @Test fun testPatternOverridesGuidanceForAWhile() {
@@ -118,15 +202,6 @@ class ClusterControllerTest {
         assertEquals(90, preferred.shown.last().distanceMeters)
     }
 
-    @Test fun spotChosenByTheUserWins() {
-        display.state = State.READY
-        controller.show(turn)
-        assertSame(display, controller.active)
-        prefs.route = Prefs.Route.ECARX
-        controller.refresh()
-        assertSame("trừ khi người dùng ép một đường khác", ecarx, controller.active)
-    }
-
     private fun <T> List<T>.distinctUntilChanged() = filterIndexed { i, value -> i == 0 || this[i - 1] != value }
 
     private class FakeSink(override val title: String, override var state: State = State.READY) : ClusterSink {
@@ -135,6 +210,5 @@ class ClusterControllerTest {
         override fun connect() = Unit
         override fun show(info: NavInfo) { shown += info }
         override fun clear() { clears++ }
-        override fun disconnect() = Unit
     }
 }

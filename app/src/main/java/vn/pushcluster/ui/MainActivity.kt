@@ -8,7 +8,10 @@ import android.graphics.drawable.BitmapDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
+import android.os.SystemClock
 import android.text.SpannableStringBuilder
+import android.text.format.DateFormat
 import android.text.style.ForegroundColorSpan
 import android.view.Gravity
 import android.view.View
@@ -17,24 +20,24 @@ import android.widget.Button
 import android.widget.GridLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.RadioButton
-import android.widget.RadioGroup
 import android.widget.Switch
 import android.widget.TextView
 import vn.pushcluster.BuildConfig
 import vn.pushcluster.Diag
 import vn.pushcluster.ListenerAccess
-import vn.pushcluster.Prefs
 import vn.pushcluster.R
 import vn.pushcluster.app
 import vn.pushcluster.cluster.ClusterSink
 import vn.pushcluster.cluster.Device
+import vn.pushcluster.cluster.Route
 import vn.pushcluster.gmaps.GoogleMapsListener
 import vn.pushcluster.gmaps.IconMemory
 import vn.pushcluster.gmaps.MapsApps
 import vn.pushcluster.nav.Format
 import vn.pushcluster.nav.Maneuver
 import vn.pushcluster.nav.NavInfo
+import vn.pushcluster.system.KeepAlive
+import java.util.Date
 
 /** Màn hình chính: xem trạng thái, thử cluster, chỉnh tuỳ chọn và sửa mũi tên nhận sai. */
 class MainActivity : Activity() {
@@ -47,6 +50,7 @@ class MainActivity : Activity() {
     }
     private var shownIcons: List<Any?>? = null
     private var maps = emptyList<MapsApps.App>()
+    private val changed = { render() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -61,14 +65,15 @@ class MainActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
-        app.controller.onChange = ::render
-        if (BuildConfig.SYSTEM_UID) app.ecarx.connect() // để dòng trạng thái đúng ngay, không đợi tới lúc đẩy
+        app.controller.listeners += changed
+        // Để các dòng trạng thái đúng ngay, không đợi tới lúc đẩy.
+        if (BuildConfig.SYSTEM_UID) app.routes.survey()
         maps = app.maps.installed()
         refresh.run()
     }
 
     override fun onStop() {
-        app.controller.onChange = null
+        app.controller.listeners -= changed
         handler.removeCallbacks(refresh)
         super.onStop()
     }
@@ -137,19 +142,26 @@ class MainActivity : Activity() {
         switch(R.id.full_text, prefs.fullText) { prefs.fullText = it }
         switch(R.id.hud, prefs.hud) { prefs.hud = it }.visibility = if (Device.current.hasHud) View.VISIBLE else View.GONE
 
-        val group = requireViewById<RadioGroup>(R.id.route)
-        for (route in Prefs.Route.entries) {
-            val button = RadioButton(this).apply {
-                id = View.generateViewId()
-                text = route.label
-                textSize = 18f
-                minimumHeight = dp(56)
-                setPadding(paddingLeft, 0, dp(20), 0)
+        switch(R.id.keep_alive, prefs.keepAlive) { prefs.keepAlive = it; KeepAlive.apply(this) }
+        requireViewById<Button>(R.id.route).setOnClickListener { pickRoute() }
+    }
+
+    private fun pickRoute() {
+        val current = app.prefs.route
+        val choices = Route.entries.filter { it == Route.AUTO || it == current || app.routes.all.getValue(it).state != ClusterSink.State.MISSING }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.route_question)
+            .setSingleChoiceItems(
+                choices.map { if (it == Route.AUTO) it.label else "${it.number}. ${it.label}" }.toTypedArray(),
+                choices.indexOf(current),
+            ) { dialog, which ->
+                app.prefs.route = choices[which]
+                app.controller.refresh()
+                dialog.dismiss()
+                render()
             }
-            group.addView(button)
-            if (route == prefs.route) group.check(button.id)
-            button.setOnClickListener { prefs.route = route; app.controller.refresh() }
-        }
+            .setNegativeButton(R.string.close, null)
+            .show()
     }
 
     private fun render() {
@@ -175,18 +187,26 @@ class MainActivity : Activity() {
                 status(if (map in muted) R.color.bad else R.color.good, "Google Maps: $name" + if (map in muted) ", đang bị tắt thông báo" else "")
             }
             if (maps.isEmpty()) status(R.color.bad, "Google Maps: không tìm thấy")
-            // Màn hình phụ chỉ đáng nói khi người dùng đã chọn vẽ lên đó.
-            for (sink in app.controller.sinks.filter { it !== app.display || app.prefs.spot != null }) {
-                val color = when (sink.state) {
-                    ClusterSink.State.READY -> R.color.good
-                    ClusterSink.State.CONNECTING -> R.color.warn
-                    ClusterSink.State.MISSING -> R.color.text_dim
-                }
-                status(color, "${sink.title}: ${sink.state.label}")
+            for ((name, state) in app.routes.states) when (state) {
+                ClusterSink.State.READY -> status(R.color.good, "$name: ${state.label}")
+                ClusterSink.State.CONNECTING -> status(R.color.warn, "$name: ${state.label}")
+                // Phần nhiều xe không có hết mọi thứ, chỉ thiếu ECARX mới đáng nói.
+                ClusterSink.State.MISSING -> if (name == app.routes.ecarx.title) status(R.color.bad, "$name: ${state.label}")
             }
+            if (app.prefs.keepAlive) status(R.color.good, "Chạy nền: từ ${DateFormat.getTimeFormat(this@MainActivity).format(startedAt())}")
+            else status(R.color.warn, "Chạy nền: đang tắt")
             status(R.color.text_dim, "Đầu xe: ${Device.current.model}")
         })
+
+        val route = app.prefs.route
+        show(R.id.route, getString(R.string.option_route, if (route == Route.AUTO) route.label else "${route.number}. ${route.label}"))
+        requireViewById<View>(R.id.test_unknown).visibility =
+            if (BuildConfig.SYSTEM_UID && Device.current.unknown && route == Route.AUTO) View.VISIBLE else View.GONE
+        show(R.id.test_unknown, getString(R.string.test_unknown, Device.current.model))
     }
+
+    /** Lúc tiến trình của app được khởi động. */
+    private fun startedAt() = Date(System.currentTimeMillis() - SystemClock.elapsedRealtime() + Process.getStartElapsedRealtime())
 
     private fun SpannableStringBuilder.status(color: Int, line: String) {
         if (isNotEmpty()) append('\n')

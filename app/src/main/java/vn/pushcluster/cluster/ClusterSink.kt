@@ -24,6 +24,12 @@ interface ClusterSink {
 
     /** Xoá phần dẫn đường khỏi cluster, nếu chính sink này đã vẽ lên. */
     fun clear()
+}
 
-    fun disconnect()
+/** Dùng nhiều đường cùng lúc, cho đời xe chưa rõ nghe đường nào. */
+internal class Together(override val title: String, private val sinks: List<ClusterSink>) : ClusterSink {
+    override val state: ClusterSink.State get() = sinks.maxOf { it.state }
+    override fun connect() = sinks.forEach(ClusterSink::connect)
+    override fun show(info: NavInfo) = sinks.filter { it.state == ClusterSink.State.READY }.forEach { it.show(info) }
+    override fun clear() = sinks.forEach(ClusterSink::clear)
 }

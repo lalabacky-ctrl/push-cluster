@@ -5,6 +5,8 @@ import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.SystemClock
 import android.provider.Settings
 import vn.pushcluster.gmaps.GoogleMapsListener
 
@@ -17,6 +19,29 @@ object ListenerAccess {
 
     /** Tự cấp hoặc mở màn hình cài đặt. Trả về false nếu chỉ còn cách dùng [ADB_COMMAND]. */
     fun request(context: Context): Boolean = grantSelf(context) || openSettings(context)
+
+    /**
+     * Gọi đều đặn khi mục "Luôn chạy" bật: tự cấp quyền nếu được, và nối lại phần đọc thông báo nếu Android đã
+     * thôi khởi động nó, chẳng hạn vì app từng chết mấy lần liền.
+     */
+    fun keepRunning(context: Context) {
+        val now = SystemClock.elapsedRealtime()
+        when {
+            GoogleMapsListener.current != null -> missingSince = 0
+            !granted(context) -> grantSelf(context)
+            missingSince == 0L -> missingSince = now
+            now - missingSince >= PATIENCE_MS -> {
+                Diag.log("Phần đọc thông báo không chạy, đang nối lại")
+                missingSince = 0
+                // Tắt rồi bật thành phần này thì Android nối lại từ đầu.
+                for (state in listOf(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.COMPONENT_ENABLED_STATE_ENABLED)) {
+                    context.packageManager.setComponentEnabledSetting(component(context), state, PackageManager.DONT_KILL_APP)
+                }
+            }
+        }
+    }
+
+    private var missingSince = 0L
 
     private fun grantSelf(context: Context): Boolean {
         if (!BuildConfig.SYSTEM_UID) return false
@@ -37,6 +62,8 @@ object ListenerAccess {
     } catch (_: ActivityNotFoundException) {
         false
     }
+
+    private const val PATIENCE_MS = 50_000L
 
     private fun manager(context: Context) = context.getSystemService(NotificationManager::class.java)
     private fun component(context: Context) = ComponentName(context, GoogleMapsListener::class.java)

@@ -3,38 +3,34 @@ package vn.pushcluster.cluster
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import vn.pushcluster.BuildConfig
 import vn.pushcluster.Diag
 import vn.pushcluster.Prefs
 import vn.pushcluster.nav.Maneuver
 import vn.pushcluster.nav.NavInfo
+import java.util.concurrent.CopyOnWriteArraySet
 
 /** Giữ chỉ dẫn hiện tại, chọn đường đẩy và phát nhịp cho tới khi hết dẫn đường. Chỉ dùng trên main thread. */
-class ClusterController(
-    private val prefs: Prefs,
-    private val ecarx: ClusterSink,
-    private val sunray: ClusterSink,
-    private val display: ClusterSink,
-) {
+class ClusterController(private val prefs: Prefs, val routes: Map<Route, ClusterSink>, private val auto: List<ClusterSink>) {
     private val handler = Handler(Looper.getMainLooper())
     private var live: NavInfo? = null
     private var test: NavInfo? = null
     private var testStartedAt = 0L
     private var startedAt = 0L
-
-    val sinks: List<ClusterSink> = listOf(ecarx, sunray, display)
+    private var slept = sleepTime()
 
     /** Đường đang thực sự đẩy. */
     var active: ClusterSink? = null
         private set
 
     /** Thứ đang được đưa lên cluster; lệnh thử được ưu tiên hơn dẫn đường thật. */
-    val shown: NavInfo?
-        get() = when {
-            paused -> null
-            test != null -> test?.approaching(SystemClock.elapsedRealtime() - testStartedAt)
-            else -> live.takeIf { prefs.enabled }
-        }
+    val shown: NavInfo? get() = current().takeIf { it !== BLANK }
+
+    private fun current(): NavInfo? = when {
+        paused -> null
+        test != null -> test?.approaching(SystemClock.elapsedRealtime() - testStartedAt)
+        live === BLANK -> BLANK
+        else -> live.takeIf { prefs.enabled }
+    }
 
     /** Mũi tên đang được vẽ thử. */
     val testing: Maneuver? get() = test?.maneuver
@@ -43,8 +39,8 @@ class ClusterController(
     var paused = false
         set(value) { field = value; refresh() }
 
-    /** Giao diện đăng ký để vẽ lại khi có thay đổi. */
-    var onChange: (() -> Unit)? = null
+    /** Được gọi mỗi khi chỉ dẫn hoặc đường đẩy thay đổi. */
+    val listeners = CopyOnWriteArraySet<() -> Unit>()
 
     fun show(info: NavInfo) {
         live = info
@@ -53,6 +49,20 @@ class ClusterController(
 
     fun clear() {
         live = null
+        refresh()
+        eraseLeftover()
+    }
+
+    /**
+     * Xoá chỉ dẫn cũ còn nằm trên cluster vì lúc cần xoá thì app đã bị dừng hoặc mất kết nối: mở một phiên
+     * trống trên đúng đường đã vẽ rồi đóng lại như thường.
+     */
+    fun eraseLeftover() {
+        val painter = painter()
+        if (live != null || painter == null) return
+        Diag.log("Xoá chỉ dẫn cũ còn sót: ${painter.title}")
+        live = BLANK
+        handler.postDelayed({ if (live === BLANK) { live = null; refresh() } }, ERASE_LIMIT_MS)
         refresh()
     }
 
@@ -69,8 +79,16 @@ class ClusterController(
     fun refresh() {
         handler.removeCallbacks(tick)
         tick.run()
-        onChange?.invoke()
+        changed()
     }
+
+    /** Mở lại phiên dẫn đường từ đầu: xe vừa tắt rồi mở lại thì cụm đồng hồ đã quên phiên cũ. */
+    fun restart() {
+        active?.clear()
+        refresh()
+    }
+
+    private fun changed() = listeners.forEach { it() }
 
     private val endTest = Runnable { test(null) }
 
@@ -83,34 +101,47 @@ class ClusterController(
 
     private val tick: Runnable = object : Runnable {
         override fun run() {
-            val info = shown
+            val info = current()
             val now = SystemClock.elapsedRealtime()
+            if (sleepTime() - slept > NAP_MS) active?.clear()
+            slept = sleepTime()
             if (info == null) startedAt = 0 else if (startedAt == 0L) startedAt = now
-            val sink = if (info == null) null else pick(waited = now - startedAt)
+            val sink = when {
+                info == null -> null
+                info === BLANK -> painter()?.takeIf { it.connect(); it.state == ClusterSink.State.READY }
+                else -> pick(waited = now - startedAt)
+            }
             if (sink !== active) {
-                active?.clear()
-                active = sink
+                switchTo(sink)
                 Diag.log(if (sink != null) "Đang đẩy: ${sink.title}" else "Ngừng đẩy")
-                onChange?.invoke()
+                changed()
             }
             if (info == null) return
             sink?.show(info)
+            if (info === BLANK && sink != null) live = null // nhịp sau sẽ đóng phiên trống này
             handler.postDelayed(this, TICK_MS)
         }
     }
 
+    /** Ghi lại là đang vẽ bằng đường nào; chỉ coi là đã xoá nếu lúc xoá còn kết nối. */
+    private fun switchTo(sink: ClusterSink?) {
+        active?.let {
+            val reachable = it.state == ClusterSink.State.READY
+            it.clear()
+            if (reachable) prefs.drawing = null
+        }
+        active = sink
+        if (sink != null) prefs.drawing = sink.title
+    }
+
+    /** Đường đã vẽ chỉ dẫn còn sót. */
+    private fun painter() = (auto + routes.values).firstOrNull { it.title == prefs.drawing }
+
     /** Đường ưu tiên được chờ kết nối vài giây trước khi chuyển sang đường dự phòng. */
     private fun pick(waited: Long): ClusterSink? {
-        val order = when (prefs.route) {
-            Prefs.Route.ECARX -> listOf(ecarx)
-            Prefs.Route.SUNRAY -> listOf(sunray)
-            // Màn hình phụ chỉ có mặt khi người dùng đã chọn nó lúc dò, tức là đã thấy tận mắt. Không có uid
-            // hệ thống thì ECARX có thể lặng lẽ bỏ qua dữ liệu, nên thử Sunray trước.
-            Prefs.Route.AUTO -> listOf(display) + if (BuildConfig.SYSTEM_UID) listOf(ecarx, sunray) else listOf(sunray, ecarx)
-        }
-        for (sink in order) {
-            if (sink.state == ClusterSink.State.MISSING) continue
+        for (sink in routes[prefs.route]?.let(::listOf) ?: auto) {
             sink.connect()
+            if (sink.state == ClusterSink.State.MISSING) continue
             if (sink.state == ClusterSink.State.READY) return sink
             if (waited < PREFERRED_WAIT_MS) return null
         }
@@ -127,5 +158,15 @@ class ClusterController(
         /** Mét mỗi giây. */
         private const val TEST_SPEED = 10
         private const val PREFERRED_WAIT_MS = 3_000L
+
+        /** Chờ cluster kết nối chừng này để xoá chỉ dẫn cũ, quá thì để lần mở app sau. */
+        private const val ERASE_LIMIT_MS = 60_000L
+        private val BLANK = NavInfo(Maneuver.UNKNOWN, null, "")
+
+        /** Ngủ lâu hơn chừng này thì coi như xe đã tắt. */
+        private const val NAP_MS = 1_000L
+
+        /** Tổng thời gian máy đã ngủ kể từ khi khởi động. */
+        private fun sleepTime() = SystemClock.elapsedRealtime() - SystemClock.uptimeMillis()
     }
 }

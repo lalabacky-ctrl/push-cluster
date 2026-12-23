@@ -18,6 +18,7 @@
     <string name="grant_by_adb">Máy này không có màn hình cấp quyền. Chạy lệnh sau từ máy tính:\n%s</string>
 
     <string name="section_test">Thử trên cluster</string>
+    <string name="test_unknown">Đầu xe %1$s chưa rõ nghe kiểu nào, nên app đang gửi nhiều kiểu cùng lúc. Dò cluster một lần để chốt đúng kiểu.</string>
     <string name="test_hint">Bấm một mũi tên để vẽ lên cluster trong 1 phút, số mét giảm dần từ 500. Trong lúc đó, dùng nút trên vô lăng lật các trang của cluster. Bấm lại để dừng.</string>
     <string name="test_road">Đường Nguyễn Trãi</string>
 
@@ -26,7 +27,10 @@
     <string name="option_strip">Bỏ dấu tiếng Việt (nếu cluster hiện ô vuông)</string>
     <string name="option_full_text">Gửi cả tên đường, không chạy chữ</string>
     <string name="option_hud">Hiện trên kính lái (HUD)</string>
-    <string name="option_route">Đường đẩy</string>
+    <string name="option_route">Kiểu đẩy: %s</string>
+    <string name="route_question">Đẩy lên cluster bằng kiểu nào?</string>
+    <string name="option_keep_alive">Luôn chạy: tự bật khi mở xe, không cho đóng</string>
+    <string name="option_keep_alive_hint">Muốn gỡ app thì tắt mục này trước.</string>
 
     <string name="section_icons">Mũi tên đã gặp</string>
     <string name="icons_hint">Nếu app nhận sai hướng, bấm vào biểu tượng rồi chọn hướng đúng. App sẽ nhớ.</string>
@@ -36,23 +40,39 @@
 
     <string name="section_log">Nhật ký</string>
 
+    <string name="guard_channel">Chạy nền</string>
+    <string name="guard_waiting">Đang chạy, chờ Google Maps dẫn đường</string>
+    <string name="guard_paused">Đang chạy, nhưng mục “Đẩy Google Maps lên cluster” đang tắt</string>
+    <string name="guard_no_access">Chưa có quyền đọc thông báo. Bấm để mở app và cấp quyền.</string>
+
     <string name="back">‹ Quay lại</string>
     <string name="close">Đóng</string>
 
-    <string name="probe_open">Không thấy gì? Dò cluster</string>
+    <string name="probe_open">Dò cluster</string>
     <string name="probe_title">Dò cluster</string>
-    <string name="probe_steps">1. Chỉ làm khi xe đang đỗ.\n2. Dùng nút trên vô lăng lật lần lượt từng trang của cluster, mỗi trang chờ khoảng 10 giây.\n3. Thấy dấu hiệu nào trong danh sách thì bấm vào nó.</string>
-    <string name="probe_running">Đang phát. ECARX: %1$s. Màn hình phụ: %2$d. Rời trang này là ngừng.</string>
+    <string name="probe_steps">1. Chỉ làm khi xe đang đỗ. Bật sẵn một bài nhạc.\n2. Dùng nút trên vô lăng lật lần lượt từng trang của cluster, kể cả trang nhạc ♪. Mỗi trang chờ khoảng %1$d giây, đủ để app phát hết các kiểu.\n3. Tìm mũi tên nhỏ hoặc số mét, có thể nằm ở góc, ở hàng trên cùng hay ngay chỗ tên bài hát. Thấy thì bấm nút trùng với chữ số đầu. Ví dụ 335 m là kiểu 3.</string>
+    <string name="probe_running">Đang phát kiểu %1$d: %2$s. Rời trang này là ngừng.</string>
+    <string name="probe_not_connected">Chưa nối được cluster. ECARX: %1$s.</string>
     <string name="probe_stopped">Đã ngừng phát. Quay lại rồi mở trang này lần nữa để dò tiếp.</string>
-    <string name="probe_question">Bạn thấy gì trên cluster?</string>
-    <string name="probe_seen_card">Mũi tên rẽ phải, số từ 100 đến 199 m</string>
-    <string name="probe_seen_hud">Mũi tên rẽ trái, số từ 200 đến 299 m</string>
-    <string name="probe_seen_letters">Chữ vàng như 1A, 1B…</string>
-    <string name="probe_seen_nothing">Không thấy gì</string>
-    <string name="probe_works">Cluster nhận được tín hiệu của app. Giữ cluster ở trang đó rồi mở Google Maps và bắt đầu dẫn đường. Nếu lúc đó lại không hiện, hãy tắt mục “Gửi cả tên đường”: chữ dài có thể khiến cluster bỏ cả chỉ dẫn.</string>
+    <string name="probe_number">Kiểu %1$d: %2$s</string>
+    <string name="probe_question">Số mét trên cluster bắt đầu bằng số mấy?</string>
+    <string name="probe_seen_letters">Thấy chữ vàng như 1A, 1B…</string>
+    <string name="probe_seen_nothing">Không thấy gì ở mọi trang</string>
+    <string name="probe_chosen">Đã chốt kiểu %1$d. Mũi tên thử đang hiện trên cluster trong 1 phút. Từ giờ, cứ Google Maps dẫn đường là app đẩy theo kiểu này.</string>
+    <string name="song_hint">Chỉ dẫn nằm ở chỗ tên bài hát: bật một bài nhạc rồi lật cluster sang trang ♪.</string>
+    <string name="probe_builtin_question">Khi bản đồ cài sẵn của xe dẫn đường, cluster có hiện mũi tên không?</string>
+    <string-array name="probe_builtin_answers">
+        <item>Có hiện</item>
+        <item>Không hiện gì</item>
+        <item>Xe không có, hoặc tôi chưa thử</item>
+    </string-array>
+    <string-array name="probe_builtin_advice">
+        <item>Vậy cluster có phần dẫn đường, chỉ là app chưa gửi đúng cách xe này cần. Cắm USB, bấm Mở báo cáo rồi Lưu ra USB và gửi tệp đó lại: trong đó có phần mềm điều khiển cluster của xe, đủ để tìm ra cách đúng.</item>
+        <item>Nhiều khả năng phần dẫn đường của cluster đang tắt trong cấu hình xe, như ở nhiều xe Coolray đời cũ. Khi đó không app nào đẩy lên được cho tới khi thợ bật nó. Bấm Mở báo cáo và gửi lại để biết chắc.</item>
+        <item>Bấm Mở báo cáo, chụp các mã rồi gửi lại để tìm nguyên nhân. Có USB thì bấm Lưu ra USB, tệp đó cho biết nhiều hơn.</item>
+    </string-array>
     <string name="probe_which_letters">Bạn thấy chữ nào rõ nhất?</string>
     <string name="probe_spot_chosen">Từ giờ app vẽ mũi tên vào ô %s. Ô đó đang có mũi tên thử trong 1 phút.</string>
-    <string name="probe_send_report">Mở báo cáo, chụp màn hình có các mã rồi gửi lại để tìm nguyên nhân.</string>
 
     <string name="report_open">Mở báo cáo</string>
     <string name="report_collecting">Đang gom thông tin…</string>
@@ -60,7 +80,7 @@
     <string name="report_next">Trang sau ›</string>
     <string name="report_code">Mã QR của báo cáo, bấm để phóng to</string>
     <string name="usb_save">Lưu ra USB</string>
-    <string name="usb_hint">Không bắt buộc. Lưu báo cáo cùng thư viện điều khiển cluster của xe, để tìm sâu hơn khi các mã trên chưa đủ.</string>
+    <string name="usb_hint">Lưu báo cáo cùng phần mềm điều khiển cluster của xe. Cluster không hiện gì thì đây là cách chắc nhất để tìm nguyên nhân.</string>
     <string name="usb_saving">Đang tìm và lưu, có thể mất một phút…</string>
     <string name="usb_saved">Đã lưu: %s</string>
     <string name="usb_missing">Không thấy USB nào ghi được. Cắm USB rồi bấm lại.</string>

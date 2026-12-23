@@ -19,6 +19,7 @@ import java.io.File
 import java.nio.file.Files
 import java.util.zip.Inflater
 import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import kotlin.random.Random
 
@@ -82,12 +83,16 @@ class DiagTest {
         log.take("D/NaviInteractionImpl( 4321): updateNavigationInfo distance 140")
         log.take("W/DimService( 4321): drop: function not supported")
         log.take("I/WifiManager( 4321): scan")
+        log.take("D/CmdSmdManager( 77): composeMcuData prop=0x2170a047 01 18 00 07 08 41 00")
         log.take("D/NavigationBar( 4321): layout")
         log.take("W/System.err( $mine): java.lang.SecurityException")
         log.take("I/PushCluster( $mine): cluster")
         log.take("--------- beginning of main")
         assertEquals(
-            listOf("×2 D/NaviInteractionImpl: updateNavigationInfo distance 150", "W/DimService: drop: function not supported", "W/System.err: java.lang.SecurityException"),
+            listOf(
+                "×2 D/NaviInteractionImpl: updateNavigationInfo distance 150", "W/DimService: drop: function not supported",
+                "D/CmdSmdManager: composeMcuData prop=0x2170a047 01 18 00 07 08 41 00", "W/System.err: java.lang.SecurityException",
+            ),
             log.lines(),
         )
     }
@@ -138,11 +143,28 @@ class DiagTest {
         assertEquals(setOf("xe.jar", "boot-xe.vdex"), found.map { it.name }.toSet())
     }
 
+    @Test fun onlyTheCodeOfInstalledAppsIsExported() {
+        val folder = Files.createTempDirectory("app").toFile()
+        val apk = File(folder, "BanDo.apk").apply {
+            ZipOutputStream(outputStream()).use { zip ->
+                for (name in listOf("AndroidManifest.xml", "classes.dex", "classes2.dex", "assets/map.dat", "res/a.png")) {
+                    zip.putNextEntry(ZipEntry(name))
+                    zip.write(name.toByteArray())
+                }
+            }
+        }
+        val vdex = File(folder, "BanDo.vdex").apply { writeText("mã") }
+        val out = File(folder, "out.zip")
+        ZipOutputStream(out.outputStream()).use { zip -> for (file in listOf(apk, vdex)) UsbExport(RuntimeEnvironment.getApplication()).copy(file, zip) }
+        val names = ZipFile(out).use { zip -> zip.entries().asSequence().map { it.name.substringAfter(folder.name + "/") }.toList() }
+        assertEquals(listOf("BanDo.apk/AndroidManifest.xml", "BanDo.apk/classes.dex", "BanDo.apk/classes2.dex", "BanDo.vdex"), names)
+    }
+
     @Test fun reportCoversEverySectionWithoutFailing() {
         val app = RuntimeEnvironment.getApplication().app
-        app.ecarx.connect()
+        app.routes.ecarx.connect()
         val text = Report(app).lines().joinToString("\n")
-        for (part in listOf("Push Cluster", "== Bản đồ", "== Màn hình", "== Hàm ECARX", "INaviInteraction", "== Nhật ký", "== Gói liên quan", "== Hằng số ECARX")) {
+        for (part in listOf("Push Cluster", "getNaviMode=2", "Dịch vụ vẽ cluster của Android: không có com.android.car", "== Bản đồ", "== Màn hình", "== Hàm ECARX", "INaviInteraction", "== Tín hiệu của xe khi dò", "== Nhật ký", "== Gói liên quan", "== Hằng số ECARX")) {
             assertTrue(part, part in text)
         }
         assertFalse(text, Report(app).lines().any { it.length > 180 })
