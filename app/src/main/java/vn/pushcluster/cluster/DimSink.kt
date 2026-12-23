@@ -30,7 +30,7 @@ class DimSink internal constructor(
 
     override val state: ClusterSink.State get() = link.state
 
-    private val marquee = Marquee(textWindow)
+    private val road = RoadName(textWindow, prefs)
     private var generation = 0
 
     /** Số lần đã gửi trong phiên này; 0 là chưa mở phiên. */
@@ -79,7 +79,7 @@ class DimSink internal constructor(
             distance = info.distanceMeters ?: 0,
             remaining = maxOf(info.remainingMeters ?: 0, 1),
             seconds = info.remainingSeconds ?: 0,
-            cardText = (if (prefs.fullText) ellipsize(text) else marquee.next(text)).ifBlank { " " },
+            cardText = road.next(info),
             partText = text.ifBlank { " " },
             parts = style.parts(),
         )
@@ -136,10 +136,7 @@ class DimSink internal constructor(
         const val STARTED = 2
         const val ENDED = 3
         private const val PLATFORM_FEATURE = "com.ecarx.xui.adaptapi.util.PlatformFeature"
-        private const val FULL_TEXT_LIMIT = 31
         private const val HEARTBEAT_MS = 1_000L
-
-        private fun ellipsize(s: String) = if (s.length <= FULL_TEXT_LIMIT) s else s.take(FULL_TEXT_LIMIT - 3) + "..."
 
         private fun gbk(s: String) = String(s.toByteArray(Charset.forName("GBK")), Charsets.ISO_8859_1)
     }

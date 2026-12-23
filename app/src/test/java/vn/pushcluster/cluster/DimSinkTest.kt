@@ -37,13 +37,16 @@ class DimSinkTest {
         PlatformFeature.hudUtf8 = false
     }
 
-    @After fun noGeelyLibrary() { GlyDimInteraction.available = false }
+    @After fun asBefore() {
+        GlyDimInteraction.available = false
+        DimInteraction.naviMode = 2
+    }
 
     private fun routes(model: String = "IHU624G") = Routes(context, prefs, Device(model))
 
     /** Cách đẩy thẳng khi người dùng để tự động. */
     private fun direct(model: String = "IHU624G") = routes(model).run { auto.first { it !== sunray } }.apply { connect() }
-    private fun route(route: Route, model: String = "IHU689G") = routes(model).all.getValue(route)
+    private fun route(route: Route, model: String = UNKNOWN) = routes(model).all.getValue(route)
     private fun calls() = DimInteraction.calls.toList().also { DimInteraction.calls.clear() }
     private fun advance(ms: Long) = ShadowSystemClock.advanceBy(Duration.ofMillis(ms))
 
@@ -97,9 +100,8 @@ class DimSinkTest {
         assertTrue(routes.ecarx.fieldsRead.containsAll(listOf("getNavigationTurnId", "getDistanceToNextGuidancePoint", "getLaneInfo")))
     }
 
-    /** Xe của người dùng đầu tiên là IHU689G, Sunray 1.4.7 chưa biết đời này. */
     @Test fun unknownModelsGetEveryKindOfCommand() {
-        val sink = direct("IHU689G")
+        val sink = direct(UNKNOWN)
         sink.show(turn)
         assertEquals(listOf("notifyTurnByTurnStarted()") + sunrayStart.take(2) + trip + parts + "updateDriveDirection(0)", calls())
         sink.clear()
@@ -134,7 +136,7 @@ class DimSinkTest {
 
     @Test fun navigationIsTurnedOnOnlyWhereItIsOff() {
         DimInteraction.naviMode = 1
-        val sink = direct("IHU689G")
+        val sink = direct(UNKNOWN)
         sink.show(turn)
         assertEquals("đang tắt thì bật lên trước", listOf("switchNaviMode(2)", "notifyTurnByTurnStarted()"), calls().take(2))
         sink.clear()
@@ -146,7 +148,6 @@ class DimSinkTest {
         DimInteraction.naviMode = 1
         direct("IHU624G").show(turn)
         assertEquals("đời xe Sunray đã biết thì làm đúng như Sunray", sunrayStart, calls())
-        DimInteraction.naviMode = 2
     }
 
     @Test fun geelyLibraryIsUsedWhereItExists() {
@@ -155,7 +156,7 @@ class DimSinkTest {
         GlyDimInteraction.available = true
         route(Route.GEELY).show(turn)
         assertEquals("notifyTurnByTurnStarted()", calls().first())
-        direct("IHU689G").show(turn)
+        direct(UNKNOWN).show(turn)
         assertEquals("tự động thì gửi qua cả hai thư viện", 2, calls().count { it == "notifyTurnByTurnStarted()" })
     }
 
@@ -255,5 +256,10 @@ class DimSinkTest {
         assertTrue(Diag.text(), "Cluster gọi: onDoInteractionAction(35)" in Diag.text())
         link.listen(false)
         assertNull(dim.callback)
+    }
+
+    private companion object {
+        /** Đời xe không có trong mã của app. */
+        const val UNKNOWN = "IHU999G"
     }
 }

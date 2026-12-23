@@ -11,6 +11,7 @@ import vn.pushcluster.BuildConfig
 import vn.pushcluster.Diag
 import vn.pushcluster.ListenerAccess
 import vn.pushcluster.PushApp
+import vn.pushcluster.cluster.CarConfig
 import vn.pushcluster.cluster.Device
 import vn.pushcluster.gmaps.GoogleMapsListener
 
@@ -26,6 +27,7 @@ internal class Report(private val app: PushApp) {
         add("${Device.current.model} | ${Build.MODEL} | ${Build.BRAND} | ${Build.DEVICE} | Android ${Build.VERSION.RELEASE} (${Build.VERSION.SDK_INT}) | ${Build.DISPLAY} | ${Build.TYPE} ${Build.TAGS}")
         val prefs = app.prefs
         add("Tuỳ chọn: ${prefs.route}, đẩy=${prefs.enabled}, bỏ dấu=${prefs.stripDiacritics}, cả câu=${prefs.fullText}, HUD=${prefs.hud}, ô=${prefs.spot}, luôn chạy=${prefs.keepAlive}")
+        add("Cấu hình xe: ${CarConfig.current}")
         val routes = app.routes
         for ((name, state) in routes.states) add("$name: ${state.label}")
         if (routes.amap.listeners.isNotEmpty()) add("Nơi nghe bản tin AMap: ${routes.amap.listeners.joinToString()}")
@@ -110,7 +112,7 @@ internal class Report(private val app: PushApp) {
         /** Đủ ngắn để dòng nào cũng nén vừa một mã QR. */
         private const val LINE_LIMIT = 180
         private val relevant = Regex("""ecarx|geely|navi(?!gationbar)|autonavi|amap|cluster|\bdim|dim\b|\bipk|hud|adaptapi|sunray|vietmap|maps""", RegexOption.IGNORE_CASE)
-        private val relevantProperty = Regex("""ecarx|cluster|\bdim|dim\b|hud|navi""", RegexOption.IGNORE_CASE)
+        private val relevantProperty = Regex("""ecarx|cluster|\bdim|dim\b|hud|navi|vehi\.|cpaa""", RegexOption.IGNORE_CASE)
         private val client = Regex("""Client AppBindRecord\{\S+ ProcessRecord\{\S+ (\d+):""")
         private val connection = Regex("""ConnectionRecord\{.* (\S+):@""")
 

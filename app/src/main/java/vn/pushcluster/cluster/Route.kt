@@ -28,7 +28,10 @@ enum class Route(val label: String) {
     SCREEN("Vẽ lên màn hình phụ"),
 
     /** Viết chỉ dẫn vào chỗ cluster hiện tên bài hát: cách đã chạy trên Geely dùng IHU629G. */
-    SONG("Ô tên bài hát");
+    SONG("Ô tên bài hát"),
+
+    /** Cũng gói dẫn đường của [CARD], nhưng app tự dựng và ghi thẳng: cách đi của IHU689G. */
+    PACKET("Gói dẫn đường ghi thẳng");
 
     val number: Int get() = ordinal
 }

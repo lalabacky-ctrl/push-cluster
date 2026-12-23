@@ -46,6 +46,7 @@ class AmapSinkTest {
     private fun describe(i: Intent) = when (val type = i.getIntExtra("KEY_TYPE", 0)) {
         10019 -> "trạng thái ${i.getIntExtra("EXTRA_STATE", -1)}"
         10001 -> "${i.getIntExtra("ICON", -1)} ${i.getIntExtra("SEG_REMAIN_DIS", -1)} m ${i.getStringExtra("NEXT_ROAD_NAME")}, còn ${i.getIntExtra("ROUTE_REMAIN_DIS", -1)} m ${i.getIntExtra("ROUTE_REMAIN_TIME", -1)} s"
+            .also { assertEquals("thiếu trường này thì nơi nghe trên IHU689G bị lỗi", "", i.getStringExtra("endPOIType")) }
         else -> "lạ $type"
     }
 

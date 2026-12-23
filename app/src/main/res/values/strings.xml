@@ -19,6 +19,8 @@
 
     <string name="section_test">Thử trên cluster</string>
     <string name="test_unknown">Đầu xe %1$s chưa rõ nghe kiểu nào, nên app đang gửi nhiều kiểu cùng lúc. Dò cluster một lần để chốt đúng kiểu.</string>
+    <string name="test_both">App đang gửi hai thứ cùng lúc: mũi tên kèm số mét, và chữ chỉ dẫn vào chỗ tên bài hát. Dò cluster một lần để biết cluster của bạn hiện thứ nào, rồi app chỉ gửi thứ đó.</string>
+    <string name="cluster_not_linked">Cấu hình xe ghi rằng cluster không nối đường dữ liệu riêng với đầu xe, nên có thể không hiện được gì từ app.</string>
     <string name="test_hint">Bấm một mũi tên để vẽ lên cluster trong 1 phút, số mét giảm dần từ 500. Trong lúc đó, dùng nút trên vô lăng lật các trang của cluster. Bấm lại để dừng.</string>
     <string name="test_road">Đường Nguyễn Trãi</string>
 

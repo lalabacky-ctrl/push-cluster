@@ -23,16 +23,22 @@ import vn.pushcluster.nav.Maneuver
 import vn.pushcluster.nav.NavInfo
 import java.time.Duration
 
+/** Các luồng gửi gói của app. */
+internal fun writers() = Thread.getAllStackTraces().keys.filter { it.name == PrivateCan.THREAD && it.isAlive }.map { shadowOf((it as HandlerThread).looper) }
+
+/** Cho các luồng đó làm hết việc đã tới giờ. */
+internal fun writePackets() = writers().forEach { it.idle() }
+
 @RunWith(RobolectricTestRunner::class)
 class SongSinkTest {
     private val context = RuntimeEnvironment.getApplication()
     private val prefs = Prefs(context)
-    private val sink = SongSink(context, prefs)
+    private val sink = SongSink(context, PrivateCan(context), prefs)
     private val turn = NavInfo(Maneuver.LEFT, 200, "Đường Lê Lợi", 3400, 720)
 
     @Before fun car() {
         Car.available = true
-        Car.properties.values[SongSink.SIGNAL_ID] = ByteArray(0)
+        Car.properties.values[PrivateCan.SIGNAL_ID] = ByteArray(0)
         Car.properties.values[0x2140300c] = 0
     }
 
@@ -42,7 +48,7 @@ class SongSinkTest {
     }
 
     private fun advance(ms: Long) {
-        for (looper in Thread.getAllStackTraces().keys.filter { it.name == "song" && it.isAlive }.map { (it as HandlerThread).looper }) shadowOf(looper).idle()
+        writePackets()
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
     }
 
@@ -63,7 +69,7 @@ class SongSinkTest {
         assertEquals(listOf("● 1,2 km Đến nơi" to "Đường Lê Lợi"), sent())
         advance(SongSink.GAP_MS)
         sink.show(NavInfo(Maneuver.UNKNOWN, null, "Đang định tuyến lại…"))
-        assertEquals("chỉ có câu trạng thái thì đưa lên dòng chính", listOf("Đang định tuyến lại…" to " "), sent())
+        assertEquals("chỉ có câu trạng thái thì đưa lên dòng chính", listOf("Đang định tuyến lại…" to "    "), sent())
     }
 
     @Test fun writesAreSpacedOutAndRepeated() {
@@ -83,13 +89,15 @@ class SongSinkTest {
 
         sink.show(turn)
         sent()
+        advance(PrivateCan.GAP_MS)
         sink.clear()
-        assertEquals("không biết đang phát bài nào thì để trống", listOf(" " to " "), sent())
+        assertEquals("không biết đang phát bài nào thì để trống", listOf("    " to "    "), sent())
 
         play("Diễm Xưa", "Khánh Ly")
         advance(SongSink.GAP_MS)
         sink.show(turn)
         sent()
+        advance(PrivateCan.GAP_MS)
         sink.clear()
         assertEquals(listOf("Diễm Xưa" to "Khánh Ly"), sent())
     }
@@ -103,7 +111,7 @@ class SongSinkTest {
     }
 
     @Test fun machinesWithoutTheSignalAreLeftAlone() {
-        Car.properties.values[SongSink.SIGNAL_ID] = 0 // cùng mã nhưng là tín hiệu khác
+        Car.properties.values[PrivateCan.SIGNAL_ID] = 0 // cùng mã nhưng là tín hiệu khác
         sink.connect()
         advance(10)
         assertEquals(State.MISSING, sink.state)
@@ -111,7 +119,7 @@ class SongSinkTest {
         assertEquals(emptyList<Pair<String, String>>(), sent())
 
         Car.available = false
-        val other = SongSink(context, prefs).apply { connect() }
+        val other = SongSink(context, PrivateCan(context), prefs).apply { connect() }
         advance(10)
         assertEquals("không phải ô tô", State.MISSING, other.state)
     }
@@ -125,7 +133,7 @@ class SongSinkTest {
         sink.connect()
         advance(10)
         assertEquals("chờ một lát rồi mới nối lại", State.CONNECTING, sink.state)
-        advance(SongSink.RETRY_MS)
+        advance(PrivateCan.RETRY_MS)
         connected().show(turn)
         assertEquals("nối lại thì viết ngay", 1, sent().size)
     }
@@ -136,6 +144,6 @@ class SongSinkTest {
         sink.show(turn)
         advance(10)
         assertEquals(State.MISSING, sink.state)
-        assertTrue(Diag.text(), "Ô tên bài hát lỗi: java.lang.SecurityException: cấm ghi" in Diag.text())
+        assertTrue(Diag.text(), "Đường riêng tới cluster lỗi: java.lang.SecurityException: cấm ghi" in Diag.text())
     }
 }

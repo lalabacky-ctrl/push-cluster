@@ -24,7 +24,7 @@
         android:theme="@style/AppTheme"
         tools:ignore="DataExtractionRules">
 
-        <!-- Không phải máy nào cũng có; chỉ để đọc tín hiệu của xe trong lúc dò cluster. -->
+        <!-- Dịch vụ xe, nơi app ghi gói dẫn đường cho cluster. Không phải máy nào cũng có. -->
         <uses-library
             android:name="android.car"
             android:required="false" />
@@ -60,6 +60,10 @@
                 <action android:name="android.intent.action.ACTION_BOOT_HU" />
             </intent-filter>
         </receiver>
+
+        <service
+            android:name=".system.WakeJob"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <service
             android:name=".gmaps.GoogleMapsListener"

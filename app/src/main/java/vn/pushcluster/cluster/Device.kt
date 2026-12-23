@@ -7,8 +7,11 @@ import android.os.Build
 internal class Device(vendorModel: String, buildModel: String = vendorModel) {
     val model = vendorModel.ifEmpty { buildModel }
 
-    /** Đời xe Sunray 1.4.7 chưa biết tới. */
-    val unknown = vendorModel !in setOf("IHU623G", "IHU624G", "IHU628G", "IHU634G")
+    /** Đời xe đã soi phần mềm: đầu xe chuyển nguyên gói dẫn đường cho cluster, và nhận gói từ mọi app. */
+    val takesPackets = model == "IHU689G"
+
+    /** Đời xe chưa rõ cluster nghe cách nào: Sunray 1.4.7 không biết tới, phần mềm cũng chưa soi. */
+    val unknown = !takesPackets && vendorModel !in setOf("IHU623G", "IHU624G", "IHU628G", "IHU634G")
 
     /** Số ký tự ô tên đường trên cluster hiện được cùng lúc. */
     val textWindow = if (vendorModel == "IHU628G" || vendorModel == "IHU634G") 13 else 6
@@ -17,12 +20,12 @@ internal class Device(vendorModel: String, buildModel: String = vendorModel) {
     val hasHud = buildModel == "IHU623G"
 
     companion object {
-        val current by lazy { Device(vendorModel(), Build.MODEL.orEmpty()) }
-
-        @SuppressLint("PrivateApi")
-        private fun vendorModel(): String = runCatching {
-            Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
-                .invoke(null, "ro.product.vendor.model") as String
-        }.getOrDefault("")
+        val current by lazy { Device(systemProperty("ro.product.vendor.model"), Build.MODEL.orEmpty()) }
     }
 }
+
+/** Thuộc tính của hệ thống, trống nếu không có hoặc không được đọc. */
+@SuppressLint("PrivateApi")
+internal fun systemProperty(name: String): String = runCatching {
+    Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, name) as String
+}.getOrDefault("")

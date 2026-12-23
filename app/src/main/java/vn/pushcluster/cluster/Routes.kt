@@ -13,11 +13,13 @@ class Routes internal constructor(context: Context, prefs: Prefs, device: Device
     val amap = AmapSink(context, prefs)
     val sunray = SunraySink(context, prefs)
     val display = DisplaySink(context, prefs)
-    val song = SongSink(context, prefs)
+    private val can = PrivateCan(context)
+    val song = SongSink(context, can, prefs)
+    val packet = PacketSink(can, prefs, device.textWindow)
 
     /** Những nơi nhận chỉ dẫn và tình trạng kết nối, để hiện lên màn hình và ghi vào báo cáo. */
     val states: Map<String, ClusterSink.State>
-        get() = mapOf(ecarx.title to ecarx.state, geely.title to geely.state) + listOf(amap, sunray, display, song).associate { it.title to it.state }
+        get() = mapOf(ecarx.title to ecarx.state, geely.title to geely.state) + listOf(amap, sunray, display, song, packet).associate { it.title to it.state }
 
     val all: Map<Route, ClusterSink>
 
@@ -40,6 +42,7 @@ class Routes internal constructor(context: Context, prefs: Prefs, device: Device
             Route.SUNRAY to sunray,
             Route.SCREEN to display,
             Route.SONG to song,
+            Route.PACKET to packet,
         )
 
         // Đời xe Sunray đã biết thì làm đúng như Sunray. Đời lạ thì gửi mọi thứ không giẫm lên nhau.
@@ -48,7 +51,9 @@ class Routes internal constructor(context: Context, prefs: Prefs, device: Device
         } else {
             dim(ecarx, "Trực tiếp", DimSink.Style(card = true, parts = { device.hasHud && prefs.hud }))
         }
+        // Chưa rõ cluster của IHU689G có vẽ mũi tên không, nên viết cả chữ vào chỗ tên bài hát.
+        val packets = if (device.takesPackets) listOf(Together("Mũi tên và ô tên bài hát", listOf(packet, song))) else emptyList()
         // Không có uid hệ thống thì ECARX có thể lặng lẽ bỏ qua dữ liệu, nên khi đó thử Sunray trước.
-        auto = if (BuildConfig.SYSTEM_UID) listOf(direct, sunray) else listOf(sunray, direct)
+        auto = packets + if (BuildConfig.SYSTEM_UID) listOf(direct, sunray) else listOf(sunray, direct)
     }
 }

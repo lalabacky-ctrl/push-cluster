@@ -2,6 +2,8 @@ package vn.pushcluster.system
 
 import android.app.Notification
 import android.app.NotificationManager
+import android.app.job.JobInfo
+import android.app.job.JobScheduler
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -38,6 +40,24 @@ class KeepAliveTest {
         KeepAlive.apply(context)
         assertEquals(GuardService::class.java.name, shadowOf(context).nextStoppedService?.component?.className)
         assertNull(shadowOf(context).nextStartedService)
+    }
+
+    /** Bản hệ thống chung uid với Android: số của việc phải là số riêng, và chỉ được huỷ đúng việc của mình. */
+    @Test fun androidWakesTheAppEvenAfterARestart() {
+        val jobs = context.getSystemService(JobScheduler::class.java)
+        val others = JobInfo.Builder(808, ComponentName("android", "com.android.server.MountServiceIdler")).setMinimumLatency(1).build()
+        jobs.schedule(others)
+        KeepAlive.apply(context)
+        val job = jobs.getPendingJob(WakeJob.ID)!!
+        assertEquals(WakeJob::class.java.name, job.service.className)
+        assertTrue("còn sau khi tắt mở máy", job.isPersisted)
+        assertEquals(15 * 60_000L, job.intervalMillis)
+        KeepAlive.apply(context)
+        assertEquals("gọi lại không đặt thêm lần nữa", 2, jobs.allPendingJobs.size)
+
+        app.prefs.keepAlive = false
+        KeepAlive.apply(context)
+        assertEquals("tắt thì chỉ bỏ việc của app", listOf(808), jobs.allPendingJobs.map { it.id })
     }
 
     @Test fun notificationTellsWhatTheAppIsDoing() {

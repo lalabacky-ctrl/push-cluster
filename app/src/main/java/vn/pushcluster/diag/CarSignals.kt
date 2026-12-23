@@ -3,6 +3,7 @@ package vn.pushcluster.diag
 import android.content.Context
 import android.os.Handler
 import android.os.HandlerThread
+import vn.pushcluster.cluster.CarConfig
 import vn.pushcluster.cluster.CarLink
 
 /**
@@ -44,7 +45,7 @@ internal class CarSignals(private val context: Context) {
     }
 
     private fun watch(link: CarLink, handler: Handler) {
-        val found = link.signals().filter { it.id ushr 8 == NAVI_BLOCK || relevant.containsMatchIn(it.name) }.sortedBy { it.id }.take(LIMIT).map(::Watched)
+        val found = link.signals().filter { it.id ushr 8 == NAVI_BLOCK || it.id == CarConfig.SIGNAL_ID || relevant.containsMatchIn(it.name) }.sortedBy { it.id }.take(LIMIT).map(::Watched)
         synchronized(this) {
             signals = found
             if (found.isEmpty()) problem = "Xe không có tín hiệu dẫn đường nào trong danh sách."

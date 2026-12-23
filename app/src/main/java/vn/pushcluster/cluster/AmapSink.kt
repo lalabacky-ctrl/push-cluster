@@ -75,7 +75,9 @@ class AmapSink(private val context: Context, private val prefs: Prefs) : Cluster
             .putExtra("SEG_REMAIN_DIS", info.distanceMeters ?: 0)
             .putExtra("ROUTE_REMAIN_DIS", info.remainingMeters ?: 0)
             .putExtra("ROUTE_REMAIN_TIME", info.remainingSeconds ?: 0)
-            .putExtra("NEXT_ROAD_NAME", info.clusterText(prefs)))
+            .putExtra("NEXT_ROAD_NAME", info.clusterText(prefs))
+            // Nơi nghe trên IHU689G đọc trường này mà không kiểm tra, thiếu là nó lỗi giữa chừng.
+            .putExtra("endPOIType", ""))
         last = info
         sentAt = now
     }

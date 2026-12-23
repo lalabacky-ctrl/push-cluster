@@ -27,6 +27,7 @@ import vn.pushcluster.Diag
 import vn.pushcluster.ListenerAccess
 import vn.pushcluster.R
 import vn.pushcluster.app
+import vn.pushcluster.cluster.CarConfig
 import vn.pushcluster.cluster.ClusterSink
 import vn.pushcluster.cluster.Device
 import vn.pushcluster.cluster.Route
@@ -196,13 +197,19 @@ class MainActivity : Activity() {
             if (app.prefs.keepAlive) status(R.color.good, "Chạy nền: từ ${DateFormat.getTimeFormat(this@MainActivity).format(startedAt())}")
             else status(R.color.warn, "Chạy nền: đang tắt")
             status(R.color.text_dim, "Đầu xe: ${Device.current.model}")
+            if (CarConfig.current.run { known && !clusterLinked }) status(R.color.warn, getString(R.string.cluster_not_linked))
         })
 
         val route = app.prefs.route
         show(R.id.route, getString(R.string.option_route, if (route == Route.AUTO) route.label else "${route.number}. ${route.label}"))
-        requireViewById<View>(R.id.test_unknown).visibility =
-            if (BuildConfig.SYSTEM_UID && Device.current.unknown && route == Route.AUTO) View.VISIBLE else View.GONE
-        show(R.id.test_unknown, getString(R.string.test_unknown, Device.current.model))
+        val mixed = when {
+            route != Route.AUTO || !BuildConfig.SYSTEM_UID -> null
+            Device.current.takesPackets -> getString(R.string.test_both)
+            Device.current.unknown -> getString(R.string.test_unknown, Device.current.model)
+            else -> null
+        }
+        requireViewById<View>(R.id.test_unknown).visibility = if (mixed == null) View.GONE else View.VISIBLE
+        show(R.id.test_unknown, mixed.orEmpty())
     }
 
     /** Lúc tiến trình của app được khởi động. */
