@@ -15,11 +15,11 @@ class ClusterTextTest {
         assertEquals("", m.next(""))
     }
 
-    @Test fun longTextHoldsThenScrollsInALoop() {
-        val m = Marquee(window = 4, holdTicks = 2)
+    @Test fun longTextHoldsScrollsThenRests() {
+        val m = Marquee(window = 4, holdTicks = 2, restTicks = 3)
         assertEquals(
-            listOf("ABCD", "ABCD", "ABCD", "BCDE", "CDE ", "DE  ", "E   ", "   A", "  AB", " ABC", "ABCD", "ABCD", "ABCD", "BCDE"),
-            List(14) { m.next("ABCDE") },
+            listOf("ABCD", "ABCD", "ABCD", "BCDE", "CDE ", "DE  ", "E   ", "   A", "  AB", " ABC", "ABCD", "ABCD", "ABCD", "ABCD", "BCDE"),
+            List(15) { m.next("ABCDE") },
         )
         assertEquals("đổi chữ thì chạy lại từ đầu", "XYZW", m.next("XYZWV"))
     }

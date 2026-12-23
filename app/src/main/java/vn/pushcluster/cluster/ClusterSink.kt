@@ -13,6 +13,9 @@ interface ClusterSink {
     val title: String
     val state: State
 
+    /** Điều người dùng cần tự kiểm tra khi app báo đang đẩy mà cluster không hiện gì. */
+    val hint: String? get() = null
+
     /** Bắt đầu kết nối nếu chưa; gọi lại nhiều lần không sao. */
     fun connect()
 

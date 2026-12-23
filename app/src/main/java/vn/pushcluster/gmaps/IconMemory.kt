@@ -2,8 +2,10 @@ package vn.pushcluster.gmaps
 
 import android.content.Context
 import android.graphics.Bitmap
+import vn.pushcluster.Diag
 import vn.pushcluster.nav.Maneuver
 import java.io.File
+import java.io.IOException
 import java.nio.ByteBuffer
 import java.util.zip.CRC32
 
@@ -26,7 +28,14 @@ class IconMemory(context: Context) {
     fun remember(id: String, bitmap: Bitmap, match: ArrowClassifier.Match?) {
         val file = File(dir, "$id.png")
         if (file.exists()) return
-        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        try {
+            file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        } catch (e: IOException) {
+            // Hết bộ nhớ thì chỉ mất chỗ sửa mũi tên, việc dẫn đường vẫn phải chạy.
+            Diag.log("Không lưu được biểu tượng: $e")
+            file.delete()
+            return
+        }
         val detected = match?.let { it.maneuver.label } ?: "Không nhận ra"
         store.edit().putString("detected_$id", detected).apply()
         // Bỏ cái cũ nhất, trừ những cái người dùng đã dạy.

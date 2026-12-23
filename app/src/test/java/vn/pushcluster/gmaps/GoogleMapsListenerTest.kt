@@ -82,6 +82,31 @@ class GoogleMapsListenerTest {
         assertEquals("thông báo khác của Google Maps không chen ngang", Maneuver.RIGHT, app.controller.shown?.maneuver)
     }
 
+    @Test fun staleGuidanceIsClearedWhenTheNextUpdateCannotBeShown() {
+        val guidance = builder("200 m", "Rẽ phải vào Lê Lợi")
+        val unreadable = object : CharSequence by "" {
+            override fun toString(): String = throw IllegalStateException("hỏng")
+        }
+        val updates = mapOf(
+            "chỉ còn tóm tắt chuyến đi" to builder("12 phút · 3,4 km · 14:12"),
+            "không còn là thông báo thường trực" to builder("100 m", "Lê Lợi").setOngoing(false),
+            "đọc bị lỗi" to builder("100 m").setContentText(unreadable),
+        )
+        for ((what, update) in updates) {
+            listener.onNotificationPosted(sbn(guidance.build()))
+            assertEquals(Maneuver.RIGHT, app.controller.shown?.maneuver)
+            listener.onNotificationPosted(sbn(update.build()))
+            assertNull(what, app.controller.shown)
+        }
+    }
+
+    @Test fun fullStorageDoesNotStopGuidance() {
+        File(context.filesDir, "icons").writeText("chiếm chỗ của thư mục")
+        listener.onNotificationPosted(sbn(builder("200 m", "Lê Lợi").setLargeIcon(icon("turn_left")).build()))
+        assertEquals(NavInfo(Maneuver.LEFT, 200, "Lê Lợi"), app.controller.shown)
+        assertEquals(emptyList<IconMemory.Entry>(), app.icons.entries())
+    }
+
     @Test fun userCanCorrectAnIcon() {
         val post = { listener.onNotificationPosted(sbn(builder("200 m", "Lê Lợi").setLargeIcon(icon("turn_left")).build())) }
         post()

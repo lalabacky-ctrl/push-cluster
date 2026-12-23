@@ -5,12 +5,14 @@ import android.content.ComponentName
 import android.graphics.Bitmap
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import android.util.LruCache
 import vn.pushcluster.Diag
 import vn.pushcluster.app
 import vn.pushcluster.nav.Maneuver
 import vn.pushcluster.nav.NavInfo
 import java.util.Calendar
 import java.util.Optional
+import kotlin.concurrent.thread
 
 /**
  * Theo dõi thông báo dẫn đường của Google Maps và chuyển thành chỉ dẫn cho cluster.
@@ -25,15 +27,21 @@ class GoogleMapsListener : NotificationListenerService() {
 
     override fun onListenerConnected() {
         Diag.log("Bắt đầu theo dõi thông báo Google Maps")
+        // Vẽ sẵn bộ mũi tên mẫu ở luồng nền, để chỉ dẫn đầu tiên không phải chờ.
+        thread(name = "arrows") { app.arrows }
         activeNotifications?.forEach(::onNotificationPosted)
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         if (sbn.packageName != GOOGLE_MAPS) return
         val n = sbn.notification
-        if (n.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE) == 0) return
-
-        val info = read(n) ?: return
+        val ongoing = n.flags and (Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE) != 0
+        val info = if (ongoing) readSafely(n) else null
+        if (info == null) {
+            // Chỉ dẫn đang hiện đã cũ: thà để trống còn hơn để người lái nhìn nhầm.
+            if (sbn.key == session) end("Thông báo dẫn đường không còn chỉ dẫn")
+            return
+        }
         // Google Maps còn các thông báo thường trực khác (chia sẻ vị trí, tải bản đồ…); chỉ bắt đầu
         // khi thấy chỉ dẫn thật, sau đó mới nhận cả câu trạng thái như "Đang định tuyến lại…".
         if (info.isGuidance) session = sbn.key else if (sbn.key != session) return
@@ -54,6 +62,14 @@ class GoogleMapsListener : NotificationListenerService() {
         session = null
         Diag.log(reason)
         app.controller.clear()
+    }
+
+    /** Định dạng thông báo do Google tự quyết. Đọc hỏng thì ghi lại, kẻo app cứ chết đi sống lại vì cùng một thông báo. */
+    private fun readSafely(n: Notification): NavInfo? = try {
+        read(n)
+    } catch (e: RuntimeException) {
+        Diag.log("Lỗi khi đọc thông báo: $e")
+        null
     }
 
     private fun read(n: Notification): NavInfo? {
@@ -88,14 +104,15 @@ class GoogleMapsListener : NotificationListenerService() {
         val image = bitmap.toPixels()
         val id = IconMemory.id(image)
         app.icons.chosen(id)?.let { return IconGuess(it, taught = true) }
-        val match = matches.getOrPut(id) {
-            // Biểu tượng mới: nhận diện một lần rồi nhớ.
-            Optional.ofNullable(app.arrows.classify(image)).also { app.icons.remember(id, bitmap, it.orElse(null)) }
-        }.orElse(null) ?: return null
-        return IconGuess(match.maneuver, taught = false)
+        // Biểu tượng mới: nhận diện một lần rồi nhớ.
+        val match = matches[id] ?: Optional.ofNullable(app.arrows.classify(image)).also {
+            matches.put(id, it)
+            app.icons.remember(id, bitmap, it.orElse(null))
+        }
+        return match.map { IconGuess(it.maneuver, taught = false) }.orElse(null)
     }
 
-    private val matches = HashMap<String, Optional<ArrowClassifier.Match>>()
+    private val matches = LruCache<String, Optional<ArrowClassifier.Match>>(100)
 
     companion object {
         const val GOOGLE_MAPS = "com.google.android.apps.maps"

@@ -21,6 +21,9 @@ import vn.pushcluster.nav.NavInfo
  */
 class SunraySink(private val context: Context, private val prefs: Prefs) : ClusterSink {
     override val title = "Qua Sunray"
+
+    /** Mục này tắt thì Sunray vẫn nhận gói và trả lời như thường, chỉ là không vẽ. */
+    override val hint = "Cluster không hiện gì? Trong Sunray, bật Preferences → Navigation on cluster → Instrument cluster output."
     override val state: ClusterSink.State
         get() = when {
             binder != null -> ClusterSink.State.READY

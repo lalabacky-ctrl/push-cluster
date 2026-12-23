@@ -56,6 +56,11 @@
                         <TextView
                             android:id="@+id/delivery"
                             style="@style/Hint" />
+
+                        <TextView
+                            android:id="@+id/delivery_hint"
+                            style="@style/Hint"
+                            android:visibility="gone" />
                     </LinearLayout>
                 </LinearLayout>
             </LinearLayout>

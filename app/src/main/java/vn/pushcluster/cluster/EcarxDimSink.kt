@@ -150,7 +150,7 @@ class EcarxDimSink internal constructor(
     }
 
     private fun pushHud(navi: Any, turnId: Int, distance: Int, text: String) {
-        call(navi, "updateTurnByTurnArrow", Integer.TYPE to turnId)
+        call(navi, "updateTurnByTurnArrow", Integer.TYPE to maxOf(turnId, 0)) // HUD: 0 là không có mũi tên
         call(navi, "updateDistanceToNextGuidancePoint", Integer.TYPE to distance)
         call(navi, "updateNextGuidancePointName", String::class.java to if (hudUtf8) text else gbk(ClusterText.stripDiacritics(text)))
     }
@@ -229,13 +229,12 @@ internal class Device(vendorModel: String, buildModel: String = vendorModel) {
     val hasHud = buildModel == "IHU623G"
 
     companion object {
-        @get:SuppressLint("PrivateApi")
-        val current by lazy {
-            val vendorModel = runCatching {
-                Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
-                    .invoke(null, "ro.product.vendor.model") as String
-            }.getOrDefault("")
-            Device(vendorModel, Build.MODEL.orEmpty())
-        }
+        val current by lazy { Device(vendorModel(), Build.MODEL.orEmpty()) }
+
+        @SuppressLint("PrivateApi")
+        private fun vendorModel(): String = runCatching {
+            Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
+                .invoke(null, "ro.product.vendor.model") as String
+        }.getOrDefault("")
     }
 }

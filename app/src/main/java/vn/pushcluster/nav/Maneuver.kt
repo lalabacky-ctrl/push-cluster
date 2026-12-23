@@ -7,8 +7,8 @@ package vn.pushcluster.nav
  * kiểm chứng được cluster có vẽ hay không, xem docs/PHAN-TICH-SUNRAY.md.
  */
 enum class Maneuver(val turnId: Int, val label: String) {
-    /** Không nhận ra: để trống mũi tên, thà không vẽ còn hơn vẽ sai hướng. */
-    UNKNOWN(0, "Chưa rõ hướng"),
+    /** Không nhận ra: thà không vẽ còn hơn vẽ sai hướng. Sunray cũng gửi −1 khi chưa có thao tác. */
+    UNKNOWN(-1, "Chưa rõ hướng"),
     LEFT(102, "Rẽ trái"),
     RIGHT(103, "Rẽ phải"),
     SLIGHT_LEFT(104, "Chếch trái"),

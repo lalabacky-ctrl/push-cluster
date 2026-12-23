@@ -10,8 +10,11 @@ internal object ClusterText {
         Normalizer.normalize(s, Normalizer.Form.NFD).replace(marks, "").replace('đ', 'd').replace('Đ', 'D')
 }
 
-/** Chữ chạy: ô tên đường trên cluster chỉ hiện được vài ký tự nên phải cuộn. */
-internal class Marquee(private val window: Int, private val holdTicks: Int = 4) {
+/**
+ * Chữ chạy: ô tên đường trên cluster chỉ hiện được vài ký tự nên phải cuộn. Hết mỗi vòng thì nghỉ
+ * lâu như Sunray, để cluster không động đậy liên tục trước mắt người lái.
+ */
+internal class Marquee(private val window: Int, private val holdTicks: Int = 4, private val restTicks: Int = 15) {
     private var source = ""
     private var offset = 0
     private var hold = 0
@@ -30,7 +33,7 @@ internal class Marquee(private val window: Int, private val holdTicks: Int = 4) 
             hold--
         } else {
             offset = (offset + 1) % loop.length
-            if (offset == 0) hold = holdTicks
+            if (offset == 0) hold = restTicks
         }
         return frame
     }

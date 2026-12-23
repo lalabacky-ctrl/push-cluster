@@ -3,6 +3,8 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+base { archivesName = "push-cluster" }
+
 android {
     namespace = "vn.pushcluster"
     compileSdk = 35

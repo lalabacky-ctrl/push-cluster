@@ -179,6 +179,8 @@ class MainActivity : Activity() {
             setTextColor(getColor(if (sink == null) R.color.warn else R.color.good))
         }
         show(R.id.delivery, if (sink == null) getString(R.string.not_delivered) else getString(R.string.delivered, sink.title))
+        requireViewById<View>(R.id.delivery_hint).visibility = if (info == null || sink?.hint == null) View.GONE else View.VISIBLE
+        show(R.id.delivery_hint, sink?.hint.orEmpty())
     }
 
     private fun renderIcons() {
