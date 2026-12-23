@@ -1,0 +1,265 @@
+package vn.pushcluster.ui
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.graphics.BitmapFactory
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.text.SpannableStringBuilder
+import android.text.style.ForegroundColorSpan
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.GridLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
+import android.widget.Switch
+import android.widget.TextView
+import vn.pushcluster.Diag
+import vn.pushcluster.ListenerAccess
+import vn.pushcluster.Prefs
+import vn.pushcluster.R
+import vn.pushcluster.app
+import vn.pushcluster.cluster.ClusterSink
+import vn.pushcluster.cluster.Device
+import vn.pushcluster.gmaps.GoogleMapsListener
+import vn.pushcluster.gmaps.IconMemory
+import vn.pushcluster.nav.Maneuver
+import vn.pushcluster.nav.NavInfo
+import java.util.Locale
+
+/** Màn hình duy nhất: xem trạng thái, thử cluster, chỉnh tuỳ chọn và sửa mũi tên nhận sai. */
+class MainActivity : Activity() {
+    private val handler = Handler(Looper.getMainLooper())
+    private val refresh = object : Runnable {
+        override fun run() {
+            render()
+            handler.postDelayed(this, REFRESH_MS)
+        }
+    }
+    private var shownIcons: List<Any?>? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.main)
+        requireViewById<Button>(R.id.grant).setOnClickListener { requestAccess() }
+        bindTests()
+        bindOptions()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        app.controller.onChange = ::render
+        refresh.run()
+    }
+
+    override fun onStop() {
+        app.controller.onChange = null
+        handler.removeCallbacks(refresh)
+        super.onStop()
+    }
+
+    private fun requestAccess() {
+        if (!ListenerAccess.request(this)) requireViewById<TextView>(R.id.grant_help).apply {
+            text = getString(R.string.grant_by_adb, ListenerAccess.ADB_COMMAND)
+            visibility = View.VISIBLE
+        }
+        render()
+    }
+
+    private fun bindTests() {
+        val grid = requireViewById<GridLayout>(R.id.tests)
+        for (maneuver in Maneuver.entries - Maneuver.UNKNOWN) {
+            val button = Button(this, null, 0, android.R.style.Widget_Material_Button_Borderless).apply {
+                text = maneuver.label
+                isAllCaps = false
+                textSize = 14f
+                setPadding(0, dp(8), 0, dp(8))
+                setCompoundDrawables(null, arrow(maneuver, dp(44)), null, null)
+                setOnClickListener {
+                    app.controller.test(NavInfo(maneuver, 250, getString(R.string.test_road), 12_500, 25 * 60))
+                }
+            }
+            grid.addView(button, GridLayout.LayoutParams(
+                GridLayout.spec(GridLayout.UNDEFINED), GridLayout.spec(GridLayout.UNDEFINED, 1f),
+            ).apply { width = 0 })
+        }
+    }
+
+    private fun bindOptions() {
+        val prefs = app.prefs
+        fun switch(id: Int, value: Boolean, set: (Boolean) -> Unit) = requireViewById<Switch>(id).apply {
+            isChecked = value
+            setOnCheckedChangeListener { _, checked -> set(checked); app.controller.refresh() }
+        }
+        switch(R.id.enabled, prefs.enabled) { prefs.enabled = it }
+        switch(R.id.strip, prefs.stripDiacritics) { prefs.stripDiacritics = it }
+        switch(R.id.full_text, prefs.fullText) { prefs.fullText = it }
+        switch(R.id.hud, prefs.hud) { prefs.hud = it }.visibility = if (Device.current.hasHud) View.VISIBLE else View.GONE
+
+        val group = requireViewById<RadioGroup>(R.id.route)
+        for (route in Prefs.Route.entries) {
+            val button = RadioButton(this).apply {
+                id = View.generateViewId()
+                text = route.label
+                textSize = 18f
+                minimumHeight = dp(56)
+                setPadding(paddingLeft, 0, dp(20), 0)
+            }
+            group.addView(button)
+            if (route == prefs.route) group.check(button.id)
+            button.setOnClickListener { prefs.route = route; app.controller.refresh() }
+        }
+    }
+
+    private fun render() {
+        renderStatus()
+        renderShown(app.controller.shown)
+        renderIcons()
+        show(R.id.log, Diag.text())
+    }
+
+    /** Màn hình vẽ lại mỗi giây; chỉ chạm vào View khi chữ thật sự đổi, để trình đọc màn hình không bị nhắc liên tục. */
+    private fun show(id: Int, value: CharSequence) {
+        val view = requireViewById<TextView>(id)
+        if (view.text.toString() != value.toString()) view.text = value
+    }
+
+    private fun renderStatus() {
+        val granted = ListenerAccess.granted(this)
+        requireViewById<View>(R.id.grant).visibility = if (granted) View.GONE else View.VISIBLE
+        if (granted) requireViewById<View>(R.id.grant_help).visibility = View.GONE
+
+        val maps = runCatching { packageManager.getPackageInfo(GoogleMapsListener.GOOGLE_MAPS, 0).versionName }
+        show(R.id.status, SpannableStringBuilder().apply {
+            status(if (granted) R.color.good else R.color.bad, "Quyền đọc thông báo: " + if (granted) "đã cấp" else "chưa cấp")
+            status(if (maps.isSuccess) R.color.good else R.color.bad, "Google Maps: " + (maps.getOrNull() ?: "chưa cài trên máy này"))
+            for (sink in app.controller.sinks) {
+                val color = when (sink.state) {
+                    ClusterSink.State.READY -> R.color.good
+                    ClusterSink.State.CONNECTING -> R.color.warn
+                    ClusterSink.State.MISSING -> R.color.text_dim
+                }
+                status(color, "${sink.title}: ${sink.state.label}")
+            }
+            status(R.color.text_dim, "Đầu xe: ${Device.current.model}")
+        })
+    }
+
+    private fun SpannableStringBuilder.status(color: Int, line: String) {
+        if (isNotEmpty()) append('\n')
+        append("●  ", ForegroundColorSpan(getColor(color)), 0).append(line)
+    }
+
+    private fun renderShown(info: NavInfo?) {
+        requireViewById<ImageView>(R.id.arrow).apply {
+            visibility = if (info == null) View.GONE else View.VISIBLE
+            if (tag != info?.maneuver) setImageDrawable(info?.let { arrow(it.maneuver, dp(96)) })
+            tag = info?.maneuver
+        }
+        requireViewById<View>(R.id.distance).visibility = if (info == null) View.GONE else View.VISIBLE
+        show(R.id.distance, info?.distanceMeters?.let(::formatDistance) ?: info?.maneuver?.label.orEmpty())
+        show(R.id.road, info?.text ?: getString(if (app.prefs.enabled) R.string.nothing_shown else R.string.paused))
+        show(R.id.trip, listOfNotNull(
+            info?.remainingMeters?.let { "Còn ${formatDistance(it)}" },
+            info?.remainingSeconds?.let(::formatDuration),
+        ).joinToString(" · "))
+
+        val sink = app.controller.active
+        requireViewById<TextView>(R.id.delivery).apply {
+            visibility = if (info == null) View.GONE else View.VISIBLE
+            setTextColor(getColor(if (sink == null) R.color.warn else R.color.good))
+        }
+        show(R.id.delivery, if (sink == null) getString(R.string.not_delivered) else getString(R.string.delivered, sink.title))
+    }
+
+    private fun renderIcons() {
+        val entries = app.icons.entries()
+        val state = entries.map { listOf(it.id, it.detected, it.chosen) }
+        if (state == shownIcons) return
+        shownIcons = state
+
+        requireViewById<TextView>(R.id.icons_hint).setText(if (entries.isEmpty()) R.string.icons_empty else R.string.icons_hint)
+        val row = requireViewById<LinearLayout>(R.id.icons).apply { removeAllViews() }
+        for (entry in entries) {
+            val picture = BitmapDrawable(resources, BitmapFactory.decodeFile(entry.file.path)).apply { setBounds(0, 0, dp(64), dp(64)) }
+            val tile = Button(this).apply {
+                text = entry.chosen?.let { "${it.label} ✓" } ?: entry.detected
+                isAllCaps = false
+                textSize = 14f
+                gravity = Gravity.CENTER
+                setBackgroundResource(R.drawable.icon_tile)
+                setPadding(dp(8), dp(12), dp(8), dp(12))
+                setCompoundDrawables(null, picture, null, null)
+                setOnClickListener { askManeuver(entry) }
+            }
+            row.addView(tile, LinearLayout.LayoutParams(dp(128), ViewGroup.LayoutParams.MATCH_PARENT).apply { setMargins(0, dp(8), dp(8), 0) })
+        }
+    }
+
+    private fun askManeuver(entry: IconMemory.Entry) {
+        val choices = listOf(null) + Maneuver.entries
+        AlertDialog.Builder(this)
+            .setTitle(R.string.icon_question)
+            .setSingleChoiceItems(
+                choices.map { it?.label ?: getString(R.string.icon_auto) }.toTypedArray(),
+                choices.indexOf(entry.chosen),
+            ) { dialog, which ->
+                app.icons.choose(entry.id, choices[which])
+                dialog.dismiss()
+                render()
+            }
+            .show()
+    }
+
+    /** Mũi tên mẫu của Google là nét đen; đảo màu để nổi trên nền tối mà vẫn phân biệt được nhánh phụ. */
+    private fun arrow(maneuver: Maneuver, size: Int): Drawable? {
+        val name = when (maneuver) {
+            Maneuver.UNKNOWN -> return null
+            Maneuver.LEFT -> "turn_left"
+            Maneuver.RIGHT -> "turn_right"
+            Maneuver.SLIGHT_LEFT -> "turn_slight_left"
+            Maneuver.SLIGHT_RIGHT -> "turn_slight_right"
+            Maneuver.SHARP_LEFT -> "turn_sharp_left"
+            Maneuver.SHARP_RIGHT -> "turn_sharp_right"
+            Maneuver.UTURN_LEFT -> "turn_u_turn_counterclockwise"
+            Maneuver.UTURN_RIGHT -> "turn_u_turn_clockwise"
+            Maneuver.STRAIGHT -> "straight"
+            Maneuver.ROUNDABOUT -> "roundabout_counterclockwise"
+            Maneuver.ARRIVE -> "destination"
+        }
+        return BitmapDrawable(resources, app.arrowBitmap(name)).apply {
+            setBounds(0, 0, size, size)
+            colorFilter = invert
+        }
+    }
+
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+
+    private companion object {
+        const val REFRESH_MS = 1_000L
+
+        val invert = ColorMatrixColorFilter(ColorMatrix(floatArrayOf(
+            -1f, 0f, 0f, 0f, 255f,
+            0f, -1f, 0f, 0f, 255f,
+            0f, 0f, -1f, 0f, 255f,
+            0f, 0f, 0f, 1f, 0f,
+        )))
+
+        fun formatDistance(meters: Int) =
+            if (meters < 1000) "$meters m" else String.format(Locale.GERMANY, "%.1f km", meters / 1000f)
+
+        fun formatDuration(seconds: Int): String {
+            val minutes = seconds / 60
+            return if (minutes < 60) "$minutes phút" else "${minutes / 60} giờ ${minutes % 60} phút"
+        }
+    }
+}

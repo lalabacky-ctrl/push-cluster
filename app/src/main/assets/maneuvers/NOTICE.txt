@@ -1,0 +1,4 @@
+Các biểu tượng PNG trong thư mục này lấy nguyên bản từ tài liệu "Turn-by-turn data feed" của
+Google Navigation SDK for Android, giấy phép Creative Commons Attribution 4.0 (CC BY 4.0).
+https://developers.google.com/maps/documentation/navigation/android-sdk/tbt-feed
+App dùng chúng làm mẫu để nhận ra mũi tên trong thông báo của Google Maps.

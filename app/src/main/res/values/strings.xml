@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Push Cluster</string>
+    <string name="listener_name">Push Cluster: đọc chỉ dẫn Google Maps</string>
+
+    <string name="section_shown">Chỉ dẫn hiện tại</string>
+    <string name="nothing_shown">Chưa có chỉ dẫn. Mở Google Maps và bấm Bắt đầu, hoặc thử một mũi tên bên dưới.</string>
+    <string name="delivered">Đang đẩy lên cluster: %s</string>
+    <string name="not_delivered">Chưa nối được cluster</string>
+    <string name="paused">Đang tạm ngừng (mục “Đẩy Google Maps lên cluster” đang tắt).</string>
+
+    <string name="section_status">Trạng thái</string>
+    <string name="grant">Cấp quyền đọc thông báo</string>
+    <string name="grant_by_adb">Máy này không có màn hình cấp quyền. Chạy lệnh sau từ máy tính:\n%s</string>
+
+    <string name="section_test">Thử trên cluster</string>
+    <string name="test_hint">Bấm một mũi tên để vẽ lên cluster trong 10 giây, không cần mở Google Maps.</string>
+    <string name="test_road">Đường Nguyễn Trãi</string>
+
+    <string name="section_options">Tuỳ chọn</string>
+    <string name="option_enabled">Đẩy Google Maps lên cluster</string>
+    <string name="option_strip">Bỏ dấu tiếng Việt (nếu cluster hiện ô vuông)</string>
+    <string name="option_full_text">Gửi cả tên đường, không chạy chữ</string>
+    <string name="option_hud">Hiện trên kính lái (HUD)</string>
+    <string name="option_route">Đường đẩy</string>
+
+    <string name="section_icons">Mũi tên đã gặp</string>
+    <string name="icons_hint">Nếu app nhận sai hướng, bấm vào biểu tượng rồi chọn hướng đúng. App sẽ nhớ.</string>
+    <string name="icons_empty">Chưa gặp biểu tượng nào.</string>
+    <string name="icon_auto">Để app tự nhận</string>
+    <string name="icon_question">Biểu tượng này là hướng nào?</string>
+
+    <string name="section_log">Nhật ký</string>
+</resources>

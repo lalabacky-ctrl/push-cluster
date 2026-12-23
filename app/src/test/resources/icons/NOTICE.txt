@@ -1,0 +1,2 @@
+Các PNG trong thư mục này được vẽ lại từ Material Symbols của Google (https://github.com/google/material-design-icons),
+giấy phép Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0). Chỉ dùng để kiểm thử, không nằm trong app.

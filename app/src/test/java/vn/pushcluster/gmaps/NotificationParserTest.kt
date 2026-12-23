@@ -1,0 +1,79 @@
+package vn.pushcluster.gmaps
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Test
+import vn.pushcluster.nav.Maneuver.*
+import vn.pushcluster.nav.NavInfo
+
+class NotificationParserTest {
+    private val now = 14 * 60
+    private val right = IconGuess(RIGHT, taught = false)
+    private val expected = NavInfo(RIGHT, 200, "Nguyễn Trãi", 3400, 12 * 60)
+
+    private fun parse(vararg lines: String, icon: IconGuess? = null, nowMinutes: Int = now) =
+        NotificationParser.parse(lines.toList(), icon, nowMinutes)
+
+    /** Cùng một chỉ dẫn, theo những cách bày Google Maps từng dùng hoặc có thể dùng. */
+    @Test fun everyLayoutGivesTheSameResult() {
+        val layouts = listOf(
+            listOf("200 m", "Nguyễn Trãi", "12 phút · 3,4 km · 14:12"),
+            listOf("Nguyễn Trãi", "200 m", "12 phút · 3,4 km · 14:12"),
+            listOf("200 m · Nguyễn Trãi về phía Lê Lợi", "12 phút · 3,4 km · Đến lúc 14:12"),
+            listOf("200 m - Nguyễn Trãi", "về phía Lê Lợi", "12 phút (3,4 km) 14:12", "Google Maps"),
+            listOf("200 m", "Rẽ phải vào Nguyễn Trãi", "14:12 · 3,4 km"),
+            listOf("Trong 200 m, rẽ phải vào Nguyễn Trãi", "14:12 · 12 phút · 3,4 km"),
+            listOf("200 m rẽ phải vào Nguyễn Trãi", "Đến lúc 14:12 • 3,4 km"),
+            listOf("200\u00A0m", "Nguyễn Trãi", "12\u202Fphút\u00A0·\u00A03,4\u00A0km"),
+            listOf("\u200E200 m\u200E", "Nguyễn Trãi\nvề phía Lê Lợi", "12 min · 3.4 km · 2:12 PM ETA"),
+            listOf("200 m", "Turn right onto Nguyễn Trãi", "12 min · 3.4 km · 14:12 ETA"),
+        )
+        for (lines in layouts) assertEquals("$lines", expected, NotificationParser.parse(lines, right, now))
+    }
+
+    @Test fun maneuverComesFromTextWithoutIcon() {
+        assertEquals(expected, parse("200 m", "Rẽ phải vào Nguyễn Trãi", "12 phút · 3,4 km"))
+        assertEquals(UNKNOWN, parse("200 m", "Nguyễn Trãi")!!.maneuver)
+    }
+
+    @Test fun taughtIconBeatsCommandWhichBeatsRecognizedIcon() {
+        assertEquals(LEFT, parse("200 m", "Rẽ phải vào Nguyễn Trãi", icon = IconGuess(LEFT, taught = true))!!.maneuver)
+        assertEquals(RIGHT, parse("200 m", "Rẽ phải vào Nguyễn Trãi", icon = IconGuess(LEFT, taught = false))!!.maneuver)
+        assertEquals(LEFT, parse("200 m", "Nguyễn Trãi", icon = IconGuess(LEFT, taught = false))!!.maneuver)
+        // Tên đường có chữ giống câu lệnh thì vẫn phải theo biểu tượng.
+        assertEquals(LEFT, parse("200 m", "Hoàng Văn Thụ về phía Vòng xoay Lăng Cha Cả", icon = IconGuess(LEFT, taught = false))!!.maneuver)
+        assertEquals(LEFT, parse("200 m", "Straight St", icon = IconGuess(LEFT, taught = false))!!.maneuver)
+    }
+
+    @Test fun roadNamesWithNumbersOrDashesStayWhole() {
+        for (road in listOf("3 Tháng 2", "Đường 30 Tháng 4", "Cao tốc Hà Nội - Hải Phòng", "Quốc lộ 1A", "Đường D5", "Số 7", "CT.01 · QL5B")) {
+            assertEquals(NavInfo(RIGHT, 50, road, 9000, 600), parse("50 m", road, "10 phút · 9,0 km", icon = right))
+        }
+    }
+
+    @Test fun arrivalAfterMidnight() =
+        assertEquals(20 * 60, parse("50 m", "Lê Lợi", "3 km · 0:10", nowMinutes = 23 * 60 + 50)!!.remainingSeconds)
+
+    @Test fun roundaboutAndArrival() {
+        assertEquals(
+            NavInfo(ROUNDABOUT, 300, "Lối 3 · Điện Biên Phủ", 5000, 480),
+            parse("300 m", "Tại vòng xuyến, đi theo lối ra thứ 3 vào Điện Biên Phủ", "8 phút · 5 km"),
+        )
+        assertEquals(ARRIVE, parse("Bạn đã đến nơi")!!.maneuver)
+    }
+
+    @Test fun statusTextIsNotGuidance() {
+        val status = parse("Đang định tuyến lại…")!!
+        assertFalse(status.isGuidance)
+        assertEquals("Đang định tuyến lại…", status.text)
+        assertFalse(parse("Đang chia sẻ vị trí của bạn", "Google Maps", icon = IconGuess(ARRIVE, taught = false))!!.isGuidance)
+        assertFalse(parse("Đang tải bản đồ ngoại tuyến xuống", "35%")!!.isGuidance)
+    }
+
+    @Test fun emptyNotification() {
+        assertNull(parse())
+        assertNull(parse("", " ", "Google Maps"))
+        assertNull(parse("12 phút · 3,4 km · 14:12"))
+    }
+}
