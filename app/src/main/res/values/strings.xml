@@ -61,7 +61,7 @@
     <string name="probe_seen_letters">Thấy chữ vàng như 1A, 1B…</string>
     <string name="probe_seen_nothing">Không thấy gì ở mọi trang</string>
     <string name="probe_chosen">Đã chốt kiểu %1$d. Mũi tên thử đang hiện trên cluster trong 1 phút. Từ giờ, cứ Google Maps dẫn đường là app đẩy theo kiểu này.</string>
-    <string name="song_hint">Chỉ dẫn nằm ở chỗ tên bài hát: bật một bài nhạc rồi lật cluster sang trang ♪.</string>
+    <string name="song_hint">Chữ chỉ dẫn nằm ở chỗ tên bài hát: bật một bài nhạc rồi lật cluster sang trang ♪.</string>
     <string name="probe_builtin_question">Khi bản đồ cài sẵn của xe dẫn đường, cluster có hiện mũi tên không?</string>
     <string-array name="probe_builtin_answers">
         <item>Có hiện</item>
@@ -69,7 +69,7 @@
         <item>Xe không có, hoặc tôi chưa thử</item>
     </string-array>
     <string-array name="probe_builtin_advice">
-        <item>Vậy cluster có phần dẫn đường, chỉ là app chưa gửi đúng cách xe này cần. Cắm USB, bấm Mở báo cáo rồi Lưu ra USB và gửi tệp đó lại: trong đó có phần mềm điều khiển cluster của xe, đủ để tìm ra cách đúng.</item>
+        <item>Vậy cluster có phần dẫn đường, chỉ là app chưa gửi đúng cách xe này cần. Bấm Mở báo cáo, chụp các mã rồi gửi lại. Có USB thì bấm Lưu ra USB, tệp đó cho biết nhiều hơn.</item>
         <item>Nhiều khả năng phần dẫn đường của cluster đang tắt trong cấu hình xe, như ở nhiều xe Coolray đời cũ. Khi đó không app nào đẩy lên được cho tới khi thợ bật nó. Bấm Mở báo cáo và gửi lại để biết chắc.</item>
         <item>Bấm Mở báo cáo, chụp các mã rồi gửi lại để tìm nguyên nhân. Có USB thì bấm Lưu ra USB, tệp đó cho biết nhiều hơn.</item>
     </string-array>

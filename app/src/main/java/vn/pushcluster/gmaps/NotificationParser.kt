@@ -74,15 +74,17 @@ object NotificationParser {
 
         val instruction = words.joinToString(" ")
         if (toTurn == null && instruction.isEmpty()) return null
+        val maneuver = icon?.maneuver.takeIf { icon?.taught == true }
+            ?: words.firstNotNullOfOrNull(Instruction::maneuver)
+            ?: icon?.maneuver
+            ?: Maneuver.UNKNOWN
         return NavInfo(
-            maneuver = icon?.maneuver.takeIf { icon?.taught == true }
-                ?: words.firstNotNullOfOrNull(Instruction::maneuver)
-                ?: icon?.maneuver
-                ?: Maneuver.UNKNOWN,
+            maneuver = maneuver,
             distanceMeters = toTurn,
             text = Instruction.shortText(instruction),
             remainingMeters = remaining,
             remainingSeconds = seconds ?: arrival?.let { ((it - nowMinutes + DAY_MINUTES) % DAY_MINUTES) * 60 },
+            exit = if (maneuver == Maneuver.ROUNDABOUT) Instruction.exitNumber(instruction) else null,
         )
     }
 

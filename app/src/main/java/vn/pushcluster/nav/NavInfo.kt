@@ -11,6 +11,8 @@ data class NavInfo(
     val remainingMeters: Int? = null,
     /** Thời gian còn lại tới đích, giây. */
     val remainingSeconds: Int? = null,
+    /** Lối ra thứ mấy của vòng xuyến. */
+    val exit: Int? = null,
 ) {
     /**
      * Có chỉ dẫn thật, không phải câu trạng thái hay thông báo khác của Google Maps. Lúc mới xuất phát

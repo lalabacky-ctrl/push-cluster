@@ -118,7 +118,8 @@ class MainActivity : Activity() {
                 setCompoundDrawables(null, app.arrow(maneuver, dp(44)), null, null)
                 setOnClickListener {
                     val again = app.controller.testing == maneuver
-                    app.controller.test(if (again) null else NavInfo(maneuver, 500, getString(R.string.test_road), 12_500, 25 * 60))
+                    val exit = 2.takeIf { maneuver == Maneuver.ROUNDABOUT }
+                    app.controller.test(if (again) null else NavInfo(maneuver, 500, getString(R.string.test_road), 12_500, 25 * 60, exit))
                 }
             }
             grid.addView(button, GridLayout.LayoutParams(

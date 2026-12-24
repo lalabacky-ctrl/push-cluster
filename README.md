@@ -1,22 +1,22 @@
 # Push Cluster
 
 Đưa chỉ dẫn của **Google Maps** (mũi tên, khoảng cách, tên đường, quãng đường và thời gian còn lại)
-lên cụm đồng hồ của xe Geely dùng đầu ECARX / Flyme Auto, Android 9. Phần đẩy lên cluster làm theo
-cách của Sunray với Yandex Maps, xem [phân tích](docs/PHAN-TICH-SUNRAY.md).
+lên cụm đồng hồ của xe Geely dùng đầu ECARX / Flyme Auto, Android 9.
 
 ![Giao diện khi đang dẫn đường](docs/giao-dien.png)
 
-*Chụp trên máy ảo, với Google Maps và cluster giả.*
+*Chụp trên máy ảo, với Google Maps giả.*
 
-> **Chưa có xe nào được xác nhận là hiện mũi tên.** Trên máy ảo Android 9, app cho kết quả trùng với
-> Sunray thật. Trên xe thật đầu tiên (đầu xe IHU689G), app chạy và nối được ECARX nhưng cluster không
-> hiện gì, chưa rõ vì sao; bản 1.1 thêm phần [dò cluster](#cluster-không-hiện-gì) để tìm nguyên nhân.
+> **Chưa có xe nào được xác nhận là hiện mũi tên.** Với đầu xe IHU689G, bản 1.2 gửi cho cluster đúng
+> những byte mà phần mềm của xe gửi, và gửi thêm chỉ dẫn vào chỗ tên bài hát. Nhưng cấu hình của đời xe
+> này ghi rằng cluster không hiện dẫn đường, nên phải thử trên xe mới biết. Chi tiết ở
+> [IHU689G](docs/CLUSTER-IHU689G.md).
 
 ## Điều kiện
 
-- Google Maps chạy **ngay trên màn hình xe** và được phép hiện thông báo. Bản đã đổi tên gói vẫn
-  dùng được. Nếu bạn chiếu từ điện thoại (CarPlay, Android Auto…) thì thông báo dẫn đường nằm ở điện
-  thoại, app này không thấy.
+- Google Maps chạy **ngay trên màn hình xe** và được phép hiện thông báo. Bản đã đổi tên gói vẫn dùng
+  được. Nếu bạn chiếu từ điện thoại (CarPlay, Android Auto…) thì thông báo dẫn đường nằm ở điện thoại,
+  app này không thấy.
 - Cluster có phần hiện dẫn đường và phần đó đang bật. Không phải xe nào cũng vậy: Coolray đời cũ xuất
   xưởng với phần này tắt, phải nhờ thợ mã hoá lại cluster mới có mũi tên
   ([nguồn, tiếng Nga](https://qttc.github.io/pages/cluster-navigation/)). App không mã hoá, không nạp
@@ -26,40 +26,43 @@ cách của Sunray với Yandex Maps, xem [phân tích](docs/PHAN-TICH-SUNRAY.md
 
 | | `system` (nên dùng) | `user` |
 |---|---|---|
-| Đẩy lên cluster | trực tiếp, không cần Sunray; nếu không được thì tự nhờ Sunray | nhờ Sunray đẩy hộ |
-| Quyền | uid hệ thống, như Sunray | app thường, hợp khi bạn không muốn trao quyền hệ thống |
-| Cấp quyền đọc thông báo | bấm một nút | bật trong Cài đặt của máy |
+| Đẩy lên cluster ở IHU689G | ghi thẳng, không cần Sunray | ghi thẳng, không cần Sunray |
+| Ở đầu xe khác | qua thư viện ECARX, không được thì nhờ Sunray | nhờ Sunray |
+| Quyền đọc thông báo | tự cấp khi mở app lần đầu | bạn bật trong Cài đặt của máy |
+| Tự bật khi mở xe | có | có |
+| Khoá nút **Buộc dừng** | có | không, nhưng bị dừng thì tự chạy lại |
 
 Hai bản không cài đè lên nhau được: gỡ bản này rồi mới cài bản kia.
 
 ## Cài đặt
 
-1. Cài APK theo cách bạn đã cài Sunray, hoặc `adb install push-cluster-system-release.apk`. Xe cài
-   được Sunray thì cài được bản này. Gặp `INSTALL_FAILED_SHARED_USER_INCOMPATIBLE` nghĩa là máy đang
-   có bản kia, hãy gỡ nó trước.
-2. Mở app, bấm **Cấp quyền đọc thông báo**. Nếu máy không có màn hình cấp quyền:
+1. Cài APK theo cách bạn đã cài Sunray, hoặc `adb install -r push-cluster-system-release.apk`. Đang có
+   bản cũ thì cài đè, không cần gỡ. Gặp `INSTALL_FAILED_SHARED_USER_INCOMPATIBLE` nghĩa là máy đang có
+   bản `user`, hãy gỡ nó trước.
+2. Mở app một lần. Mục **Trạng thái** phải báo "Quyền đọc thông báo: đã cấp". Nếu chưa, bấm **Cấp quyền
+   đọc thông báo**; máy không có màn hình cấp quyền thì chạy:
    ```
    adb shell cmd notification allow_listener vn.pushcluster/vn.pushcluster.gmaps.GoogleMapsListener
    ```
-3. Khi xe đang đỗ, bấm một mũi tên ở mục **Thử trên cluster**. Trong 1 phút, cluster phải hiện mũi
-   tên đó với số mét giảm dần từ 500; hãy dùng nút trên vô lăng lật các trang của cluster để tìm.
-4. Mở Google Maps và bắt đầu dẫn đường. Từ đó app tự chạy, kể cả sau khi khởi động lại xe.
+3. [Dò cluster](#dò-cluster) một lần để biết cluster hiện được kiểu nào.
+4. Mở Google Maps và bắt đầu dẫn đường. Từ đó app tự chạy mỗi khi mở xe, bạn không cần mở nó nữa.
 
-Riêng khi đẩy qua Sunray, trong Sunray phải bật *Preferences → Navigation on cluster → Instrument
-cluster output*. Tắt mục này thì Sunray vẫn nhận dữ liệu nhưng không vẽ. Mục đó mặc định tắt, và bị
-khoá khi xe chưa cài Yandex Navigator cho ô tô hoặc 2GIS.
+**Gỡ app:** tắt mục **Luôn chạy** trong app trước, rồi gỡ như app thường. Khi mục đó còn bật, máy sẽ
+không cho gỡ.
 
-## Cluster không hiện gì
+## Dò cluster
 
 Chỉ làm khi xe đang đỗ.
 
-1. Bấm **Không thấy gì? Dò cluster**. App lần lượt phát từng kiểu tín hiệu, mỗi kiểu mang một dấu
-   hiệu riêng.
-2. Dùng nút trên vô lăng lật từng trang của cluster, mỗi trang chờ khoảng 10 giây. Thấy dấu hiệu nào
-   trong danh sách thì bấm vào nó.
-3. Không thấy gì thì bấm **Mở báo cáo**, tắt cửa sổ nổi đang che rồi lấy điện thoại chụp từng trang mã
-   QR. Mã chứa đời máy, các hàm của cluster và nhật ký. Trong đó có tên đường vừa đi; số khung và
-   toạ độ thì app lọc bỏ.
+1. Bật sẵn một bài nhạc, rồi bấm **Dò cluster**. App lần lượt phát từng kiểu đẩy; số mét của mỗi kiểu bắt
+   đầu bằng số thứ tự của nó, ví dụ 935 m là kiểu 9.
+2. Dùng nút trên vô lăng lật từng trang của cluster, kể cả trang nhạc ♪. Mỗi trang chờ đủ số giây app ghi
+   trên màn hình.
+3. Thấy số nào thì bấm số đó. App chốt kiểu ấy và từ giờ chỉ dùng nó. Mũi tên có thể rất nhỏ, nằm ở góc
+   hay hàng trên cùng.
+4. Không thấy gì thì bấm **Không thấy gì ở mọi trang** rồi **Mở báo cáo**. Tắt cửa sổ nổi đang che, lấy
+   điện thoại chụp từng trang mã QR. Mã chứa đời máy, cấu hình xe, các hàm của cluster và nhật ký. Trong
+   đó có tên đường vừa đi; số khung và toạ độ thì app lọc bỏ.
 
 Đọc báo cáo từ ảnh, trên máy tính:
 
@@ -77,24 +80,28 @@ Nút **Lưu ra USB** ghi báo cáo kèm thư viện ECARX của xe để tìm s�
 |---|---|
 | **Trạng thái** báo "Google Maps: không tìm thấy" | Bấm **Chọn app bản đồ** rồi chọn app bạn vẫn dùng. |
 | **Trạng thái** báo Google Maps "đang bị tắt thông báo" | Bấm **Bật thông báo cho Google Maps**. |
-| Nút thử không lên cluster | Ít nhất một đường đẩy phải "đã kết nối". Đổi **Đường đẩy** để thử đường còn lại, rồi làm theo mục [trên](#cluster-không-hiện-gì). |
-| Nút thử lên, Google Maps không lên | Xem **Nhật ký** (hoặc `adb logcat -s PushCluster`): app ghi nguyên văn thông báo và cách nó hiểu. Dòng đó đủ để chỉnh lại bộ đọc. |
+| Bấm mũi tên thử mà cluster không hiện gì | Làm theo mục [Dò cluster](#dò-cluster). |
+| Mũi tên thử có lên, Google Maps thì không | Xem **Nhật ký** (hoặc `adb logcat -s PushCluster`): app ghi nguyên văn thông báo và cách nó hiểu. Dòng đó đủ để chỉnh lại bộ đọc. |
 | Cluster chỉ hiện khi bạn rời Google Maps | Bản Google Maps trên xe chỉ đăng thông báo khi chạy nền. App chưa có cách khác để đọc chỉ dẫn. |
+| Tên bài hát bị thay bằng chỉ dẫn mà bạn không muốn | Đổi **Kiểu đẩy** sang "Gói dẫn đường ghi thẳng". |
 | Mũi tên sai hoặc trống | Bấm vào biểu tượng ở **Mũi tên đã gặp** rồi chọn hướng đúng, app sẽ nhớ. |
 | Chữ hiện ô vuông | Bật **Bỏ dấu tiếng Việt** (mặc định đã bật). |
+| Dùng kiểu **Nhờ Sunray** mà không hiện | Trong Sunray bật *Preferences → Navigation on cluster → Instrument cluster output*. Mục này mặc định tắt, và bị khoá khi xe chưa cài Yandex Navigator cho ô tô hoặc 2GIS. |
 
-Khi không chắc hướng rẽ, app để trống mũi tên và vẫn hiện khoảng cách, tên đường. Vòng xuyến hiện một
-mũi tên chung, số lối ra nằm trong phần chữ.
+Khi không chắc hướng rẽ, app để trống mũi tên và vẫn hiện khoảng cách, tên đường. Vòng xuyến có hình riêng
+cho từng lối ra khi Google Maps nói rõ lối thứ mấy, nếu không thì hiện hình chung.
 
 ## Cách hoạt động
 
 Google Maps không có cổng dữ liệu cho app khác, nên app đọc thông báo dẫn đường của nó. App không xin
-quyền mạng, không gửi gì ra khỏi xe.
+quyền mạng, không gửi gì ra khỏi xe. Thứ duy nhất app tự ghi vào xe là gói chữ gửi cho cluster; nó không
+đụng tới tín hiệu giới hạn tốc độ hay hỗ trợ lái.
 
 ```
 gmaps/    đọc thông báo → chữ và biểu tượng → NavInfo
 nav/      NavInfo, Maneuver: dạng trung gian, không phụ thuộc nguồn hay đích
-cluster/  NavInfo → cluster, qua ECARX (EcarxDimSink), Sunray (SunraySink) hoặc màn hình phụ (DisplaySink)
+cluster/  NavInfo → cluster, mỗi lớp …Sink là một kiểu đẩy
+system/   giữ app chạy suốt, tự bật khi mở xe
 diag/     báo cáo chẩn đoán: mã QR, lưu ra USB
 ui/       màn hình trạng thái, thử, tuỳ chọn, dò cluster
 ```
@@ -107,6 +114,9 @@ app.controller.show(info)
 app.controller.clear()
 ```
 
+Đọc thêm: [IHU689G nói chuyện với cluster ra sao](docs/CLUSTER-IHU689G.md),
+[Sunray đẩy Yandex lên cluster thế nào](docs/PHAN-TICH-SUNRAY.md).
+
 ## Build
 
 Cần JDK 17 trở lên và Android SDK 35.
@@ -117,7 +127,7 @@ Cần JDK 17 trở lên và Android SDK 35.
 ```
 
 APK nằm ở `app/build/outputs/apk/system/release` và `app/build/outputs/apk/user/release`. Test chạy
-trên máy tính, với ECARX và Sunray giả.
+trên máy tính, với ECARX, dịch vụ xe và Sunray giả.
 
 `signing/aosp-platform-test.p12` là khoá mẫu mà AOSP công bố cho mọi người, trùng khoá của firmware
 xe; nó không phải bí mật. Cũng vì vậy, ai cũng ký được app cài đè lên app này: chỉ cài APK từ nguồn

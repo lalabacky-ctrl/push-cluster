@@ -56,7 +56,7 @@ internal object Instruction {
         RegexOption.IGNORE_CASE,
     )
 
-    private fun exitNumber(instruction: String): Int? = roundaboutExit.find(instruction)
+    fun exitNumber(instruction: String): Int? = roundaboutExit.find(instruction)
         ?.groupValues?.drop(1)?.firstOrNull(String::isNotEmpty)?.lowercase()
         ?.let { it.toIntOrNull() ?: ordinals[it] }
 

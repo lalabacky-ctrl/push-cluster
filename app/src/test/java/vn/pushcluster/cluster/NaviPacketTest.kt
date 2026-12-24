@@ -18,6 +18,7 @@ class NaviPacketTest {
             guide(Maneuver.ARRIVE, 1_200, 12_500, 7_230, "Đường Lê Lợi"),
         )
         assertEquals("03 10 00 0c 92 70 6c e0 c0 01 08 10 41 00 74 00 00 00 00", guide(Maneuver.ROUNDABOUT, 999, 999, 30, "A"))
+        assertEquals("lối ra 3", 13, NaviPacket.arrowOf(Maneuver.ROUNDABOUT, 3))
         assertEquals("03 08 00 00 00 00 00 00 00 00 02", hex(NaviPacket.ENDED))
         assertEquals("0e 08 00 00 00 00 08 00 00 00 00", hex(NaviPacket.STARTED))
         assertEquals("0e 08 00 00 00 00 04 00 00 00 00", hex(NaviPacket.STOPPED))
@@ -37,6 +38,9 @@ class NaviPacketTest {
         val arrows = Maneuver.entries.associateWith(NaviPacket::arrowOf)
         assertEquals(Maneuver.entries.size, arrows.values.toSet().size)
         assertEquals(0, arrows[Maneuver.UNKNOWN])
+        assertEquals((11..20).toList(), (1..10).map { NaviPacket.arrowOf(Maneuver.ROUNDABOUT, it) })
+        assertEquals("chỉ có hình cho mười lối", listOf(36, 36, 36), listOf(null, 0, 11).map { NaviPacket.arrowOf(Maneuver.ROUNDABOUT, it) })
+        assertEquals("số lối ra không đổi mũi tên khác", 2, NaviPacket.arrowOf(Maneuver.LEFT, 3))
     }
 
     private fun read(maneuver: Maneuver, toTurn: Int?, toEnd: Int?, seconds: Int?, road: String) =

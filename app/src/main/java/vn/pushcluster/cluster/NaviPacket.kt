@@ -30,7 +30,7 @@ internal object NaviPacket {
         val head = Bits()
             .add(4, 0) // số thứ tự khung
             .add(1, 1) // đang dẫn đường
-            .add(6, arrowOf(info.maneuver))
+            .add(6, arrowOf(info.maneuver, info.exit))
             .add(1, if (toEnd < 1_000) 1 else 0).add(16, tenths(toEnd))
             .add(1, if (toTurn < 1_000) 1 else 0).add(14, tenths(toTurn))
             .add(13, timeOf(info.remainingSeconds ?: 0))
@@ -53,8 +53,11 @@ internal object NaviPacket {
         else -> seconds / 3_600
     }
 
-    /** Số thứ tự hình mũi tên trên cluster. */
-    fun arrowOf(maneuver: Maneuver): Int = when (maneuver) {
+    /**
+     * Số thứ tự hình mũi tên trên cluster. Nghĩa của từng số suy từ thư viện của IHU689G: nó dịch mỗi mã rẽ ra
+     * số hình cho cluster, và cũng mã đó ra một hướng có tên cho kính lái ("270 độ", "lối ra 2 của vòng xuyến"…).
+     */
+    fun arrowOf(maneuver: Maneuver, exit: Int? = null): Int = when (maneuver) {
         Maneuver.UNKNOWN -> 0 // không vẽ mũi tên
         Maneuver.LEFT -> 2
         Maneuver.RIGHT -> 3
@@ -64,7 +67,7 @@ internal object NaviPacket {
         Maneuver.SHARP_RIGHT -> 7
         Maneuver.UTURN_LEFT -> 8
         Maneuver.STRAIGHT -> 9
-        Maneuver.ROUNDABOUT -> 36
+        Maneuver.ROUNDABOUT -> if (exit in 1..10) 10 + exit!! else 36 // mỗi lối ra một hình, không rõ lối thì hình chung
         Maneuver.ARRIVE -> 23
         Maneuver.UTURN_RIGHT -> 39
     }

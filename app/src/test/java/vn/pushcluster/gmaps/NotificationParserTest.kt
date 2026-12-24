@@ -58,9 +58,11 @@ class NotificationParserTest {
 
     @Test fun roundaboutAndArrival() {
         assertEquals(
-            NavInfo(ROUNDABOUT, 300, "Lối 3 · Điện Biên Phủ", 5000, 480),
+            NavInfo(ROUNDABOUT, 300, "Lối 3 · Điện Biên Phủ", 5000, 480, exit = 3),
             parse("300 m", "Tại vòng xuyến, đi theo lối ra thứ 3 vào Điện Biên Phủ", "8 phút · 5 km"),
         )
+        assertEquals("chỉ có biểu tượng thì không biết lối ra thứ mấy", null, parse("300 m", "Điện Biên Phủ", icon = IconGuess(ROUNDABOUT, taught = false))!!.exit)
+        assertEquals("lối ra của đường cao tốc không phải của vòng xuyến", null, parse("300 m", "Rẽ phải theo lối ra 3 vào Điện Biên Phủ")!!.exit)
         assertEquals(ARRIVE, parse("Bạn đã đến nơi")!!.maneuver)
     }
 

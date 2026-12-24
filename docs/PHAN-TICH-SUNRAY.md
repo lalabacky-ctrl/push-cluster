@@ -3,6 +3,9 @@
 Ghi chép kỹ thuật để hiểu và bảo trì Push Cluster. Phân tích trên Sunray Toolkit 1.4.7 (127), gói
 `com.dmkcv.sunray`. Tài liệu chỉ mô tả giao diện giữa các app; repo này không chứa mã của Sunray.
 
+Phần từ thư viện ECARX tới cluster, và cách Push Cluster ghi thẳng trên đời xe mới, nằm ở
+[IHU689G](CLUSTER-IHU689G.md).
+
 ## Vì sao Yandex Maps lên được cluster
 
 Cần đủ hai nửa, và cả hai đều không phải mẹo riêng của Sunray:
@@ -22,8 +25,9 @@ flowchart LR
   C[App khác<br>INaviMwService] --> R
   R[Sunray<br>chọn nguồn, chữ chạy] --> E[ECARX AdaptAPI<br>DimInteraction]
   GM[Google Maps<br>thông báo dẫn đường] --> P[Push Cluster]
-  P -- bản user --> C
-  P -- bản system --> E
+  P -- IHU689G: ghi thẳng gói --> D
+  P -- đầu xe khác, bản user --> C
+  P -- đầu xe khác, bản system --> E
   E --> D[Cluster, HUD]
 ```
 
@@ -109,8 +113,8 @@ updateAddresses(3, [])
 
 Bảng của Sunray còn có những mã nó không dùng tới: 110, 114, 116, 118 và nhiều mã trong khoảng
 141–214. Theo thứ tự xếp, có vẻ một phần trong đó là vòng xuyến kèm hướng ra: 141 trái, 142 phải,
-143 thẳng, 185 chếch trái, 186 ngoặt trái, 187 chếch phải, 188 ngoặt phải. Đây là **suy đoán**, phải
-thử trên xe mới biết cluster có vẽ hay không.
+143 thẳng, 185 chếch trái, 186 ngoặt trái, 187 chếch phải, 188 ngoặt phải. Đây là **suy đoán**. Thư
+viện của IHU689G cho biết chắc hơn về một nhóm mã khác: 121–130 là lối ra thứ 1–10 của vòng xuyến.
 
 ### Khác nhau giữa các đời đầu xe
 
@@ -123,10 +127,10 @@ thử trên xe mới biết cluster có vẽ hay không.
 Chữ dài hơn ô thì chạy, mỗi nhịp 500 ms một ký tự, hết vòng nghỉ 15 nhịp. IHU623G và IHU624G có thêm lựa chọn
 gửi cả câu, tối đa 31 ký tự.
 
-Sunray 1.4.7 chưa biết IHU689G, nên coi nó là máy không rõ đời. Với máy không rõ đời, Push Cluster gửi
-thêm hai thứ mà Sunray không gửi, phòng khi cluster cần đến: ba lệnh HUD dưới đây, và
-`notifyTurnByTurnStarted()` nếu firmware có. Ngoài ra Push Cluster gửi lại khung hiện tại mỗi 2 giây dù
-không có gì đổi, còn Sunray chỉ gửi khi có thay đổi.
+Sunray 1.4.7 chưa biết IHU689G, nên coi nó là máy không rõ đời. Push Cluster thì ghi thẳng gói dữ liệu
+trên đời xe này. Với những máy không rõ đời khác, Push Cluster gửi thêm hai thứ mà Sunray không gửi,
+phòng khi cluster cần đến: ba lệnh HUD dưới đây, và `notifyTurnByTurnStarted()` nếu firmware có. Ngoài
+ra Push Cluster gửi lại khung hiện tại đều đặn dù không có gì đổi, còn Sunray chỉ gửi khi có thay đổi.
 
 HUD dùng ba lệnh riêng: `updateTurnByTurnArrow(int)` (0 là không có mũi tên),
 `updateDistanceToNextGuidancePoint(int)`, `updateNextGuidancePointName(String)`. Nếu
@@ -176,11 +180,10 @@ lệnh. Nhờ đó đã xác nhận: trình tự lệnh, đủ 11 mã mũi tên 
 dịch, việc nối lại khi Sunray khởi động lại, và hành vi khi công tắc tắt.
 
 Trên một xe thật có đầu IHU689G, Push Cluster 1.0 nối được cả ECARX lẫn Sunray và không lệnh nào báo
-lỗi, nhưng cluster không hiện gì. Chưa rõ nguyên nhân. Các khả năng còn lại: phần dẫn đường của cluster
-đang tắt, cluster đang ở trang khác, cluster cần dữ liệu đến đều đặn (bản 1.0 chỉ gửi mũi tên thử một
-lần), hoặc đời này dùng lệnh khác. Riêng đường qua Sunray thì chưa rõ *Instrument cluster output* có
-đang bật không. Báo cáo của bản 1.1 được làm để phân biệt các khả năng đó. Cũng chưa biết Sunray với
-Yandex có hiện được trên chính xe này hay không.
+lỗi, nhưng cluster không hiện gì. Lần thử đó chưa nói được gì về Sunray, vì không rõ *Instrument cluster
+output* có đang bật không. Sunray đi qua cùng thư viện ECARX, nên trên xe này nó cũng chỉ tới được
+cluster bằng gói mà Push Cluster nay tự gửi; nghi vấn còn lại nằm ở cấu hình cluster, xem
+[IHU689G](CLUSTER-IHU689G.md#vì-sao-cluster-có-thể-vẫn-không-vẽ).
 
 Chưa kiểm chứng được nếu không có xe: hình thật cluster vẽ cho từng mã, font tiếng Việt của cluster,
 HUD, và 2GIS.
