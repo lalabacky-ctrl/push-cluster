@@ -15,7 +15,7 @@ class ClusterController(private val prefs: Prefs, val routes: Map<Route, Cluster
     private var live: NavInfo? = null
     private var test: NavInfo? = null
     private var testStartedAt = 0L
-    private var startedAt = 0L
+    private var waitingSince = 0L
     private var closedAt = -TICK_MS
     private var slept = sleepTime()
 
@@ -117,11 +117,11 @@ class ClusterController(private val prefs: Prefs, val routes: Map<Route, Cluster
             val now = SystemClock.elapsedRealtime()
             if (sleepTime() - slept > NAP_MS) close()
             slept = sleepTime()
-            if (info == null) startedAt = 0 else if (startedAt == 0L) startedAt = now
+            if (info == null) waitingSince = 0 else if (waitingSince == 0L) waitingSince = now
             val sink = when {
                 info == null -> null
                 info === BLANK -> painter()?.takeIf { it.connect(); it.state == ClusterSink.State.READY }
-                else -> pick(waited = now - startedAt)
+                else -> pick(now)
             }
             if (sink !== active) {
                 switchTo(sink)
@@ -151,13 +151,18 @@ class ClusterController(private val prefs: Prefs, val routes: Map<Route, Cluster
     /** Đường đã vẽ chỉ dẫn còn sót. */
     private fun painter() = (auto + routes.values).firstOrNull { it.title == prefs.drawing }
 
-    /** Đường ưu tiên được chờ kết nối một lúc trước khi chuyển sang đường dự phòng. */
-    private fun pick(waited: Long): ClusterSink? {
+    /** Đường ưu tiên chưa kết nối, hoặc vừa mất kết nối, thì chờ nó một lúc rồi mới chuyển sang đường dự phòng. */
+    private fun pick(now: Long): ClusterSink? {
+        var preferred = true
         for (sink in routes[prefs.route]?.let(::listOf) ?: auto) {
             sink.connect()
             if (sink.state == ClusterSink.State.MISSING) continue
-            if (sink.state == ClusterSink.State.READY) return sink
-            if (waited < PREFERRED_WAIT_MS) return null
+            if (sink.state == ClusterSink.State.READY) {
+                if (preferred) waitingSince = now
+                return sink
+            }
+            if (now - waitingSince < PREFERRED_WAIT_MS) return null
+            preferred = false
         }
         return null
     }

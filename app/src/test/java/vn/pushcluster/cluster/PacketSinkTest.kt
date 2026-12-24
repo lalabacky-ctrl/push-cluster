@@ -38,6 +38,8 @@ class PacketSinkTest {
 
     @After fun reset() {
         Car.available = false
+        Car.silent = false
+        Car.unprepared = false
         Car.properties.run { values.clear(); written.clear(); failure = null }
     }
 
@@ -159,6 +161,41 @@ class PacketSinkTest {
         connected()
         advance(PrivateCan.GAP_MS * 2)
         assertEquals(State.READY, sink.state)
+    }
+
+    /** Lúc xe vừa mở, dịch vụ xe có thể nhận lời nối rồi im lặng, hoặc chưa có phần tín hiệu. */
+    @Test fun aCarServiceThatIsNotReadyIsAskedAgain() {
+        fun secondsToConnect(): Int {
+            var seconds = 0
+            while (sink.state != State.READY && seconds < 60) { sink.connect(); advance(1_000); seconds++ }
+            return seconds
+        }
+        Car.unprepared = true
+        sink.connect()
+        advance(10)
+        assertEquals(State.CONNECTING, sink.state)
+        Car.unprepared = false
+        assertTrue(secondsToConnect() <= 6)
+
+        Car.last.onServiceDisconnected(null)
+        val signals = Car.properties.values.toMap()
+        Car.properties.values.clear()
+        advance(PrivateCan.RETRY_MS)
+        sink.connect()
+        advance(10)
+        assertEquals("danh sách còn trống thì chưa kết luận được gì", State.CONNECTING, sink.state)
+        Car.properties.values += signals
+        assertTrue(secondsToConnect() <= 6)
+
+        Car.last.onServiceDisconnected(null)
+        advance(PrivateCan.RETRY_MS)
+        Car.silent = true
+        sink.connect()
+        advance(10)
+        Car.silent = false
+        assertTrue(secondsToConnect() in 25..32)
+        sink.show(turn)
+        assertEquals(listOf("trạng thái 8", drawn), sent())
     }
 
     @Test fun refusalTurnsBothOff() {

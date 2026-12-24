@@ -10,6 +10,10 @@ public final class Car {
     public static final CarPropertyManager properties = new CarPropertyManager();
     /** Máy không phải ô tô thì createCar trả về null. */
     public static boolean available;
+    /** Dịch vụ xe treo thì nhận lời nối mà không trả lời. */
+    public static boolean silent;
+    /** Dịch vụ xe chưa sẵn sàng thì không đưa danh sách tín hiệu. */
+    public static boolean unprepared;
     /** Kết nối gần nhất, để giả lập lúc dịch vụ xe dừng. */
     public static ServiceConnection last;
 
@@ -25,13 +29,13 @@ public final class Car {
     public void connect() {
         connected = true;
         last = connection;
-        connection.onServiceConnected(null, null);
+        if (!silent) connection.onServiceConnected(null, null);
     }
 
     public void disconnect() { connected = false; }
 
     public Object getCarManager(String service) {
         if (!connected || !service.equals("property")) throw new IllegalStateException(service);
-        return properties;
+        return unprepared ? null : properties;
     }
 }

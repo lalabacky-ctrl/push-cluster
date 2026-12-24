@@ -34,14 +34,20 @@ internal class PrivateCan(private val context: Context) {
     private val sending = HashSet<Any>()
     private var nextAt = 0L
 
-    /** Dịch vụ xe khởi động lại thì lát sau nối lại; máy không có hoặc không cho dùng thì thôi hẳn. */
+    /** Dịch vụ xe khởi động lại hoặc im lặng thì lát sau nối lại; máy không có hoặc không cho dùng thì thôi hẳn. */
     fun connect() {
         val now = SystemClock.elapsedRealtime()
-        if (state != State.CONNECTING || link != null || (triedAt != 0L && now - triedAt < RETRY_MS)) return
+        if (state != State.CONNECTING || (triedAt != 0L && now - triedAt < RETRY_MS)) return
+        if (link != null) {
+            if (now - triedAt < PATIENCE_MS) return
+            drop(IllegalStateException("dịch vụ xe không trả lời"))
+        }
         triedAt = now
         var mine: CarLink? = null
         mine = CarLink(context, background, ready = { connected ->
-            val signal = connected.signals().filter { it.type == ByteArray::class.java }.firstOrNull { it.name == SIGNAL || it.id == SIGNAL_ID }
+            val signals = connected.signals()
+            check(signals.isNotEmpty()) { "dịch vụ xe chưa có tín hiệu nào" }
+            val signal = signals.filter { it.type == ByteArray::class.java }.firstOrNull { it.name == SIGNAL || it.id == SIGNAL_ID }
             main.post { if (link === mine) found(signal) }
         }, failed = { cause -> main.post { if (link === mine) drop(cause) } })
         link = mine
@@ -92,6 +98,7 @@ internal class PrivateCan(private val context: Context) {
         /** Để bộ điều khiển của xe kịp chuyển hết các khung của gói trước. */
         const val GAP_MS = 100L
         const val RETRY_MS = 5_000L
+        const val PATIENCE_MS = 30_000L
         private const val FRAME = 8
 
         /** Một gói: loại gói, độ dài phần còn lại (2 byte, byte thấp trước), rồi [body]. */

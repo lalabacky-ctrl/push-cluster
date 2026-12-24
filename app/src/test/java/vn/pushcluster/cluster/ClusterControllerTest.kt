@@ -60,6 +60,25 @@ class ClusterControllerTest {
         assertSame("không có thì chuyển ngay", fallback, controller.active)
     }
 
+    /** Dịch vụ xe khởi động lại thì mọi đường qua nó đều hỏng vài giây, nên đổi đường cũng vô ích. */
+    @Test fun aLostRouteIsGivenTimeToComeBack() {
+        controller.show(turn)
+        advance(60_000)
+        preferred.state = State.CONNECTING
+        advance(9_000)
+        assertNull(controller.active)
+        assertEquals(emptyList<NavInfo>(), fallback.shown)
+        preferred.state = State.READY
+        advance(500)
+        assertSame(preferred, controller.active)
+
+        preferred.state = State.CONNECTING
+        advance(10_500)
+        assertSame("mất hẳn thì mới đổi", fallback, controller.active)
+        advance(30_000)
+        assertSame(fallback, controller.active)
+    }
+
     @Test fun chosenRouteIsNeverReplaced() {
         for ((route, chosen) in listOf(Route.CARD to card, Route.SUNRAY to fallback)) {
             prefs.route = route

@@ -30,8 +30,10 @@ internal class CarLink(
         val type = Class.forName(CAR)
         val connection = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, service: IBinder?) = perform {
-                manager = car?.let { it.javaClass.getMethod("getCarManager", String::class.java).invoke(it, "property") }
-                if (manager != null) ready(this@CarLink)
+                val car = car ?: return@perform // đã thôi, không cần nữa
+                manager = car.javaClass.getMethod("getCarManager", String::class.java).invoke(car, "property")
+                checkNotNull(manager) { "dịch vụ xe chưa đưa phần tín hiệu" }
+                ready(this@CarLink)
             }
 
             override fun onServiceDisconnected(name: ComponentName?) = perform {

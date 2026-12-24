@@ -53,7 +53,7 @@ internal class CarSignals(private val context: Context) {
         object : Runnable {
             override fun run() {
                 for (watched in found) {
-                    val value = try { valueOf(link.read(watched.signal)) } catch (_: Exception) { "?" }
+                    val value = try { valueOf(link.read(watched.signal)) } catch (e: Exception) { fail(e.cause ?: e); "?" }
                     synchronized(this@CarSignals) {
                         if (watched.values.lastOrNull() != value && watched.values.size < HISTORY) watched.values += value
                     }
