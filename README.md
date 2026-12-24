@@ -7,9 +7,9 @@ lên cụm đồng hồ của xe Geely dùng đầu ECARX / Flyme Auto, Android 
 
 *Chụp trên máy ảo, với Google Maps giả.*
 
-> **Chưa có xe nào được xác nhận là hiện mũi tên.** Với đầu xe IHU689G, bản 1.2 gửi cho cluster đúng
-> những byte mà phần mềm của xe gửi, và gửi thêm chỉ dẫn vào chỗ tên bài hát. Nhưng cấu hình của đời xe
-> này ghi rằng cluster không hiện dẫn đường, nên phải thử trên xe mới biết. Chi tiết ở
+> **Đã chạy trên một xe IHU689G thật** qua đường *ô tên bài hát*: khi dẫn đường bằng Google Maps, cluster
+> hiện chỉ dẫn (số mét, hướng rẽ, tên đường) ngay ở thẻ nhạc. Cấu hình đời xe này ghi cluster không có
+> trang dẫn đường riêng, nên chỉ dẫn nằm trong thẻ nhạc chứ không phải một mũi tên to riêng. Chi tiết ở
 > [IHU689G](docs/CLUSTER-IHU689G.md).
 
 ## Điều kiện

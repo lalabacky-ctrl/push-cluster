@@ -56,11 +56,13 @@ class SongSink internal constructor(private val context: Context, private val ca
 
     private fun send(lines: Pair<String, String>) = can.send(this, SongPacket.encode(lines.first, lines.second))
 
-    /** Dòng tên bài là mũi tên, số mét rồi hướng rẽ, để cluster có cắt bớt thì vẫn còn phần cần nhất. */
+    /** Dòng tên bài: mũi tên (khi font cluster vẽ được), số mét rồi hướng rẽ, để cluster cắt bớt thì vẫn còn phần cần nhất. */
     private fun lines(info: NavInfo): Pair<String, String> {
         val turn = info.maneuver.takeIf { it != Maneuver.UNKNOWN }
         val exit = info.exit?.let { "lối $it" } ?: info.exitSide?.label?.lowercase()
-        val step = listOfNotNull(turn?.let(::signOf), info.distanceMeters?.let(Format::distance), turn?.label, exit).joinToString(" ")
+        // Cluster bỏ dấu (như IHU689G) cũng thiếu phần lớn mũi tên, hiện thành "*", nên lúc đó bỏ ký hiệu và để chữ nói hướng.
+        val sign = turn?.takeUnless { prefs.stripDiacritics }?.let(::signOf)
+        val step = listOfNotNull(sign, info.distanceMeters?.let(Format::distance), turn?.label, exit).joinToString(" ")
         val road = info.clusterText(prefs)
         return if (step.isEmpty()) Pair(road, "") else Pair(if (prefs.stripDiacritics) ClusterText.stripDiacritics(step) else step, road)
     }
@@ -76,7 +78,7 @@ class SongSink internal constructor(private val context: Context, private val ca
         const val GAP_MS = 2_000L
         const val REPEAT_MS = 5_000L
 
-        /** Font của cluster là font Trung Quốc, nên chỉ dùng những ký hiệu có trong bảng mã GBK. */
+        /** Mũi tên cho cluster/HUD đọc được Unicode đầy đủ. Cluster IHU689G thiếu các mũi tên chéo nên chế độ bỏ dấu không gọi hàm này. */
         fun signOf(maneuver: Maneuver): String = when (maneuver) {
             Maneuver.UNKNOWN -> ""
             Maneuver.LEFT -> "←"

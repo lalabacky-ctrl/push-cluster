@@ -62,7 +62,7 @@ class SongSinkTest {
 
     @Test fun guidanceReplacesTheSongTitle() {
         connected().show(turn)
-        assertEquals(listOf("← 200 m Re trai" to "Duong Le Loi"), sent())
+        assertEquals("bỏ dấu thì không kèm ký hiệu mũi tên", listOf("200 m Re trai" to "Duong Le Loi"), sent())
         prefs.stripDiacritics = false
         advance(SongSink.GAP_MS)
         sink.show(turn.copy(maneuver = Maneuver.ARRIVE, distanceMeters = 1_200))
@@ -79,6 +79,15 @@ class SongSinkTest {
         advance(SongSink.GAP_MS)
         sink.show(NavInfo(Maneuver.UNKNOWN, null, "Đang định tuyến lại…"))
         assertEquals("chỉ có câu trạng thái thì đưa lên dòng chính", listOf("Đang định tuyến lại…" to "    "), sent())
+    }
+
+    @Test fun clusterSafeModeDropsArrowGlyphs() {
+        // Font cluster IHU689G thiếu nhiều mũi tên, hiện thành "*"; khi bỏ dấu thì chỉ để lại chữ.
+        connected().show(turn.copy(maneuver = Maneuver.SHARP_LEFT))
+        assertEquals(listOf("200 m Ngoat trai" to "Duong Le Loi"), sent())
+        advance(SongSink.GAP_MS)
+        sink.show(turn.copy(maneuver = Maneuver.ARRIVE, distanceMeters = null))
+        assertEquals("đến nơi, chưa có số mét: chỉ còn chữ", listOf("Den noi" to "Duong Le Loi"), sent())
     }
 
     @Test fun writesAreSpacedOutAndRepeated() {

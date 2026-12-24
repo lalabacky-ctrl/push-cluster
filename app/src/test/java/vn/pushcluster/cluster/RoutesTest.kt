@@ -51,7 +51,7 @@ class RoutesTest {
         assertEquals("Mũi tên và ô tên bài hát", controller.active?.title)
         val written = Car.properties.written.map { it as ByteArray }
         assertEquals("tên đường gửi nguyên cả câu, không chạy chữ", "mũi tên 3, 300 m, còn 3,4 km 12 phút, 'Duong Nguyen Trai'", written.filter { it[0].toInt() == 3 }.map(::readNavi).distinct().single())
-        assertEquals(listOf("→ 300 m Re phai", "Duong Nguyen Trai"), written.filter { it[0].toInt() == 1 }.map(::readSong).distinct().single().take(2))
+        assertEquals(listOf("300 m Re phai", "Duong Nguyen Trai"), written.filter { it[0].toInt() == 1 }.map(::readSong).distinct().single().take(2))
         assertEquals(emptyList<String>(), DimInteraction.calls)
         controller.clear()
         advance(1_000)

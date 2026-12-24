@@ -151,6 +151,10 @@ EX2 (IHU629G) bằng cách này. Muốn thấy thì phải đang phát nhạc v�
 
 Mặc định app gửi cả hai: mũi tên và tên bài hát. Trang **Dò cluster** giúp chốt thứ nào hiện được.
 
+Trên một xe IHU689G thật, đây là đường đã hiện được: khi Google Maps dẫn đường, cluster hiển thị số mét,
+hướng rẽ và tên đường ngay ở thẻ nhạc. Font cluster thiếu các mũi tên chéo (hiện thành "*"), nên ở chế độ
+bỏ dấu app bỏ ký hiệu mũi tên, chỉ để lại chữ.
+
 ## Mọi cách đẩy đã xét
 
 | Cách | Trên IHU689G |
@@ -201,5 +205,7 @@ Trên máy ảo Android 9 mang tên máy IHU689G, dùng thư viện xe thật v�
 | Nâng cấp từ 1.0, gỡ rồi cài lại | chạy tiếp, không cần mở app |
 | Dẫn đường liên tục 12 phút, 70 chặng | bộ nhớ đứng yên quanh 31 MB, không treo, không văng |
 
-**Chưa thử trên xe thật.** Máy ảo không có cluster, nên nó chỉ chứng minh được gói đã đi đúng đường và
-đúng nội dung.
+**Trên xe thật:** một xe IHU689G đã hiện được chỉ dẫn qua đường *ô tên bài hát* khi dẫn đường bằng Google
+Maps, đúng như máy ảo. Báo cáo của xe xác nhận "cluster nối đường riêng: có" và "cluster hiện dẫn đường:
+không", khớp với bảng cấu hình ở trên: cluster nhận được chữ nhưng không có trang mũi tên riêng. Đường ghi
+thẳng gói mũi tên và HUD thì chưa có xe nào xác nhận vẽ được.
