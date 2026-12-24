@@ -87,6 +87,29 @@ kính lái. Ghép hai bảng lại thì biết nghĩa của phần lớn các h�
 Các mã 117, 118 là vòng xuyến ở nước đi bên trái. Chưa rõ nghĩa của các mã 120, 131–146 và 184–188, nên
 app không dùng. Cluster vẽ đúng như bảng này hay không thì cũng phải nhìn trên xe mới biết.
 
+## Đọc Google Maps
+
+Đọc mã của bốn bản Google Maps (10.43, 11.71, 11.129 và 25.36, tức là từ 2020 tới 2025) thì thấy trên
+Android 9 chúng ghi thông báo dẫn đường theo cùng một kiểu:
+
+| Chỗ trong thông báo | Nội dung |
+|---|---|
+| Tiêu đề | khoảng cách tới điểm rẽ |
+| Nội dung | tên đường sắp vào; bước không có tên đường thì ghi cả câu chỉ dẫn |
+| Dòng phụ | thời gian còn lại · quãng đường còn lại · giờ đến |
+| Hình lớn | mũi tên trắng trên nền trong suốt |
+
+- Thông báo được cập nhật **cả khi Google Maps đang mở toàn màn hình**, nên không cần thu nhỏ nó.
+- Nhiều bước chỉ có tên đường, nên hướng rẽ phải đọc từ hình. App so hình với bộ mẫu của mình. Thử với mọi
+  mũi tên của các bản từ 9.77 tới 25.36, tám cỡ: 736 lượt đều đúng, 320 lượt vòng xuyến đúng cả hướng ra.
+- Mất định vị thì tiêu đề trống, hình mũi tên vẫn còn. Lúc đó app chỉ đưa dòng chữ lên, vì cluster không có
+  cách ghi "không rõ khoảng cách".
+- Hết chuyến mà vẫn chạy tiếp không có điểm đến thì Google Maps dùng lại đúng thông báo đó, chỉ còn tên đường
+  đang đi ở tiêu đề. App coi như đã hết dẫn đường và xoá cluster.
+
+Phần này rút ra từ mã. Trên máy ảo, Google Maps 25.36 mở được bản đồ nhưng không tính được đường, nên chưa
+xem được một chuyến đi thật từ đầu tới cuối.
+
 ## Tín hiệu app không ghi
 
 | Tín hiệu | Lý do |
@@ -167,7 +190,7 @@ Trên máy ảo Android 9 mang tên máy IHU689G, dùng thư viện xe thật v�
 | Tình huống | Kết quả |
 |---|---|
 | So gói của app với gói do thư viện thật dựng ra, hàng chục nghìn mẫu ngẫu nhiên | trùng từng byte |
-| Chuyến đi trọn vẹn: rẽ, vòng xuyến, đi lạc, đến nơi | đúng, hết thì xoá sạch |
+| Chuyến đi trọn vẹn: rẽ, vòng xuyến, đi lạc, mất định vị, đến nơi | đúng, hết thì xoá sạch |
 | Mở máy, không đụng vào app | mũi tên lên sau khoảng 35 giây trên máy ảo |
 | Mở máy khi tin "vừa khởi động" bị chặn | vẫn tự chạy |
 | App bị buộc dừng hoặc bị diệt giữa chừng, cả hai bản | sống lại sau 1–2 giây, mũi tên trở lại chậm nhất sau khoảng 8 giây |

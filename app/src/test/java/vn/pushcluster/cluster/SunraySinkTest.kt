@@ -65,7 +65,7 @@ class SunraySinkTest {
         sink.connect()
         advance(0)
         sunray.accepts = false
-        sink.show(NavInfo(Maneuver.UNKNOWN, null, "Đang định tuyến lại…"))
+        sink.show(NavInfo(Maneuver.RIGHT, null, "Đang định tuyến lại…"))
         assertEquals("đẩy [vn.pushcluster, 6000, -1, null, 1, 0, 0, 0, null, Dang dinh tuyen lai…, null, null, null]", sunray.log.last())
         sink.clear()
         assertEquals("Sunray không nhận thì cũng không có gì để xoá", 1, sunray.log.size)

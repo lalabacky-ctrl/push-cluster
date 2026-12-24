@@ -4,14 +4,19 @@ import vn.pushcluster.nav.Maneuver
 import vn.pushcluster.nav.NavInfo
 import java.text.Normalizer
 
-/** Hướng rẽ đọc từ biểu tượng; [taught] là do người dùng tự chọn cho đúng biểu tượng này. */
-data class IconGuess(val maneuver: Maneuver, val taught: Boolean)
+/**
+ * Hướng rẽ đọc từ biểu tượng; [taught] là do người dùng tự chọn cho đúng biểu tượng này, [exit] là hướng ra khỏi
+ * vòng xuyến.
+ */
+data class IconGuess(val maneuver: Maneuver, val taught: Boolean, val exit: Maneuver? = null)
 
 /**
  * Biến các dòng chữ của thông báo dẫn đường Google Maps thành [NavInfo].
  *
- * Google không công bố định dạng và đã đổi bố cục nhiều lần, nên parser không dựa vào vị trí mà
- * nhận từng mẩu theo hình dạng: khoảng cách, thời lượng, giờ đến, phần còn lại là chỉ dẫn.
+ * Trên Android 9, các bản Google Maps từ 2020 tới 2025 đều ghi khoảng cách ở tiêu đề, tên đường hoặc câu chỉ dẫn ở
+ * nội dung, thời lượng · quãng đường · giờ đến ở dòng phụ. Google không công bố định dạng này nên có thể đổi bất cứ
+ * lúc nào; vì vậy parser không dựa vào vị trí mà nhận từng mẩu theo hình dạng: khoảng cách, thời lượng, giờ đến,
+ * phần còn lại là chỉ dẫn.
  */
 object NotificationParser {
     private val separators = Regex("""\s*[·•|()\n]\s*|\s+[-–—]\s+""")
@@ -61,7 +66,9 @@ object NotificationParser {
             for (d in distances) if (toTurn == null) toTurn = d else remaining = remaining ?: d
 
             if (wordsStart >= 0) {
-                val text = line.substring(wordsStart, wordsEnd).trim()
+                // Dấu ngoặc đóng là chỗ ngắt, nhưng nếu thuộc về tên đường, như "Quốc lộ 1 (AH1)", thì phải giữ.
+                val closing = line.startsWith(")", wordsEnd) && '(' in line.substring(wordsStart, wordsEnd)
+                val text = line.substring(wordsStart, if (closing) wordsEnd + 1 else wordsEnd).trim()
                 val split = Quantities.splitLeadingDistance(text)
                 if (split != null && toTurn == null) {
                     toTurn = split.first
@@ -78,13 +85,17 @@ object NotificationParser {
             ?: words.firstNotNullOfOrNull(Instruction::maneuver)
             ?: icon?.maneuver
             ?: Maneuver.UNKNOWN
+        val exit = if (maneuver == Maneuver.ROUNDABOUT) Instruction.exitNumber(instruction) else null
+        // Qua vòng xuyến, Google Maps thường chỉ ghi tên đường; ra hướng nào thì chỉ có trong hình.
+        val exitSide = if (maneuver == Maneuver.ROUNDABOUT && exit == null) icon?.exit else null
         return NavInfo(
             maneuver = maneuver,
             distanceMeters = toTurn,
-            text = Instruction.shortText(instruction),
+            text = listOfNotNull(exitSide?.label, Instruction.shortText(instruction)).filter(String::isNotEmpty).joinToString(" · "),
             remainingMeters = remaining,
             remainingSeconds = seconds ?: arrival?.let { ((it - nowMinutes + DAY_MINUTES) % DAY_MINUTES) * 60 },
-            exit = if (maneuver == Maneuver.ROUNDABOUT) Instruction.exitNumber(instruction) else null,
+            exit = exit,
+            exitSide = exitSide,
         )
     }
 

@@ -30,7 +30,7 @@ internal object NaviPacket {
         val head = Bits()
             .add(4, 0) // số thứ tự khung
             .add(1, 1) // đang dẫn đường
-            .add(6, arrowOf(info.maneuver, info.exit))
+            .add(6, arrowOf(info.arrow, info.exit))
             .add(1, if (toEnd < 1_000) 1 else 0).add(16, tenths(toEnd))
             .add(1, if (toTurn < 1_000) 1 else 0).add(14, tenths(toTurn))
             .add(13, timeOf(info.remainingSeconds ?: 0))

@@ -82,14 +82,16 @@ Nút **Lưu ra USB** ghi báo cáo kèm thư viện ECARX của xe để tìm s�
 | **Trạng thái** báo Google Maps "đang bị tắt thông báo" | Bấm **Bật thông báo cho Google Maps**. |
 | Bấm mũi tên thử mà cluster không hiện gì | Làm theo mục [Dò cluster](#dò-cluster). |
 | Mũi tên thử có lên, Google Maps thì không | Xem **Nhật ký** (hoặc `adb logcat -s PushCluster`): app ghi nguyên văn thông báo và cách nó hiểu. Dòng đó đủ để chỉnh lại bộ đọc. |
-| Cluster chỉ hiện khi bạn rời Google Maps | Bản Google Maps trên xe chỉ đăng thông báo khi chạy nền. App chưa có cách khác để đọc chỉ dẫn. |
+| Cluster chỉ hiện khi bạn rời Google Maps | Không bình thường: các bản Google Maps từ 10.43 tới 25.36 đăng thông báo cả khi đang mở toàn màn hình. Gửi báo cáo, trong đó có số phiên bản Google Maps trên xe. |
+| Vào hầm thì mũi tên biến mất, chỉ còn dòng chữ | Google Maps mất định vị nên không cho biết khoảng cách. App tạm giấu mũi tên, kẻo cluster ghi 0 m như thể phải rẽ ngay. |
 | Tên bài hát bị thay bằng chỉ dẫn mà bạn không muốn | Đổi **Kiểu đẩy** sang "Gói dẫn đường ghi thẳng". |
 | Mũi tên sai hoặc trống | Bấm vào biểu tượng ở **Mũi tên đã gặp** rồi chọn hướng đúng, app sẽ nhớ. |
 | Chữ hiện ô vuông | Bật **Bỏ dấu tiếng Việt** (mặc định đã bật). |
 | Dùng kiểu **Nhờ Sunray** mà không hiện | Trong Sunray bật *Preferences → Navigation on cluster → Instrument cluster output*. Mục này mặc định tắt, và bị khoá khi xe chưa cài Yandex Navigator cho ô tô hoặc 2GIS. |
 
 Khi không chắc hướng rẽ, app để trống mũi tên và vẫn hiện khoảng cách, tên đường. Vòng xuyến có hình riêng
-cho từng lối ra khi Google Maps nói rõ lối thứ mấy, nếu không thì hiện hình chung.
+cho từng lối ra khi Google Maps nói rõ lối thứ mấy. Nếu không thì hiện hình chung, kèm hướng ra đọc từ biểu
+tượng của Google Maps, ví dụ "Rẽ phải · Điện Biên Phủ".
 
 ## Cách hoạt động
 

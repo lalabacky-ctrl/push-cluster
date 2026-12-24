@@ -13,6 +13,7 @@ import org.robolectric.RobolectricTestRunner
 import vn.pushcluster.nav.Maneuver
 import vn.pushcluster.nav.Maneuver.*
 import java.io.File
+import kotlin.math.abs
 
 @RunWith(RobolectricTestRunner::class)
 class ArrowClassifierTest {
@@ -40,6 +41,42 @@ class ArrowClassifierTest {
             "roundabout_left" to ROUNDABOUT, "roundabout_right" to ROUNDABOUT,
         )
         for ((name, maneuver) in expected) check(unseen.getValue(name), name, maneuver)
+    }
+
+    @Test fun roundaboutPicturesTellWhereToLeave() {
+        val sides = listOf("sharp_left" to SHARP_LEFT, "left" to LEFT, "slight_left" to SLIGHT_LEFT, "straight" to STRAIGHT,
+            "slight_right" to SLIGHT_RIGHT, "right" to RIGHT, "sharp_right" to SHARP_RIGHT)
+        for (size in listOf(48, 96, 192)) {
+            for ((i, side) in sides.withIndex()) {
+                val (name, exit) = side
+                for (turning in listOf("counterclockwise", "clockwise")) {
+                    val picture = paint(official.getValue("roundabout_${name}_$turning"), size, Style.WHITE)
+                    assertEquals("$name $turning $size px", exit, classifier.classify(picture)?.exit)
+                }
+                val match = classifier.classify(thinRoundabout(size, 45f * (i - 3)))!!
+                assertEquals("nét mảnh, $name $size px", ROUNDABOUT to exit, match.maneuver to match.exit)
+            }
+            assertEquals(UTURN_LEFT, classifier.classify(paint(official.getValue("roundabout_u_turn_counterclockwise"), size, Style.WHITE))?.exit)
+            assertEquals(UTURN_RIGHT, classifier.classify(paint(official.getValue("roundabout_u_turn_clockwise"), size, Style.WHITE))?.exit)
+            assertNull("hình chung", classifier.classify(paint(official.getValue("roundabout_counterclockwise"), size, Style.WHITE))!!.exit)
+            assertNull("không phải vòng xuyến", classifier.classify(paint(official.getValue("turn_left"), size, Style.WHITE))!!.exit)
+        }
+    }
+
+    @Test fun thinPinAndMerge() {
+        for (size in listOf(48, 96, 192)) {
+            val pin = thin(size) { pen ->
+                drawArc(6f, 3f, 18f, 15f, 155f, 230f, false, pen)
+                drawLines(floatArrayOf(6.6f, 11.5f, 12f, 21f, 12f, 21f, 17.4f, 11.5f), pen)
+                drawPoint(12f, 9f, Paint(pen).apply { strokeWidth = 3.5f; strokeCap = Paint.Cap.ROUND })
+            }
+            assertEquals("ghim $size px", ARRIVE, classifier.classify(pin)?.maneuver)
+            val merge = thin(size) { pen ->
+                drawLines(floatArrayOf(7f, 21f, 8f, 16f, 8f, 16f, 12f, 12f, 17f, 21f, 16f, 16f, 16f, 16f, 12f, 12f), pen)
+                drawHeadedLine(12f, pen)
+            }
+            assertEquals("nhập làn $size px", STRAIGHT, classifier.classify(merge)?.maneuver)
+        }
     }
 
     @Test fun iconsThatAreNotArrows() {
@@ -77,6 +114,28 @@ class ArrowClassifierTest {
         }
         return out.toPixels()
     }
+
+    /** Biểu tượng nét mảnh, đầu chữ V như các bản Google Maps mới, tự vẽ phỏng theo trên khung 24 × 24. */
+    private fun thin(size: Int, draw: Canvas.(Paint) -> Unit): PixelImage {
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val pen = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.STROKE; strokeWidth = 2f }
+        Canvas(out).apply { scale(size / 24f, size / 24f); draw(pen) }
+        return out.toPixels()
+    }
+
+    /** Vòng nhỏ với đường ra dài; ra ngang thì đường vào cũng dài. */
+    private fun thinRoundabout(size: Int, exit: Float) = thin(size) { pen ->
+        val sideways = abs(exit) >= 90
+        val ring = if (sideways) 3f else 3.6f
+        drawCircle(12f, 12f, ring, pen)
+        drawLine(12f, 12 + ring, 12f, if (sideways) 19.5f else 18.3f, pen)
+        rotate(exit, 12f, 12f)
+        drawHeadedLine(12 - ring, pen)
+    }
+
+    /** Mũi tên hướng lên, từ [bottom] tới sát mép trên. */
+    private fun Canvas.drawHeadedLine(bottom: Float, pen: Paint) =
+        drawLines(floatArrayOf(12f, bottom, 12f, 1.5f, 8.8f, 4.7f, 12f, 1.5f, 15.2f, 4.7f, 12f, 1.5f), pen)
 
     private fun load(dir: String) = File(dir).listFiles { f -> f.extension == "png" }!!.associate { it.nameWithoutExtension to BitmapFactory.decodeFile(it.path)!! }
 }

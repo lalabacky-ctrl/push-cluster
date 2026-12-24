@@ -56,7 +56,10 @@ class GoogleMapsListenerTest {
         assertEquals(NavInfo(Maneuver.LEFT, 200, "Nguyễn Trãi", 3400, 720), app.controller.shown)
         assertTrue("updateNavigationInfo(status=2, turn=102, 200 m, còn 3400 m, 720 s, \"Nguyen\")" in DimInteraction.calls)
 
-        listener.onNotificationPosted(sbn(builder("Đang định tuyến lại…").build()))
+        listener.onNotificationPosted(sbn(builder("", "Đang chờ vị trí…", "12 phút · 3,4 km · 14:12").setLargeIcon(icon("turn_left")).build()))
+        assertTrue("mất định vị thì không vẽ mũi tên kèm 0 m", "updateNavigationInfo(status=2, turn=-1, 0 m, còn 3400 m, 720 s, \"Dang c\")" in DimInteraction.calls)
+
+        listener.onNotificationPosted(sbn(builder("", "Đang định tuyến lại…").build()))
         assertEquals("câu trạng thái của đúng thông báo dẫn đường vẫn hiện", "Đang định tuyến lại…", app.controller.shown?.text)
 
         listener.onNotificationRemoved(posted)
@@ -69,6 +72,22 @@ class GoogleMapsListenerTest {
         listener.onNotificationPosted(sbn(builder("về hướng Bến Thành", "5:20 CH").setLargeIcon(icon("straight")).build()))
         val shown = app.controller.shown!!
         assertEquals(NavInfo(Maneuver.STRAIGHT, null, "Bến Thành", null, shown.remainingSeconds), shown)
+    }
+
+    /** Hết chuyến rồi chạy tiếp không có điểm đến: vẫn đúng thông báo đó, chỉ còn tên đường đang đi ở tiêu đề. */
+    @Test fun freeDrivingIsNotGuidance() {
+        val free = sbn(builder("Nguyễn Trãi").build())
+        listener.onNotificationPosted(free)
+        assertNull(app.controller.shown)
+        listener.onNotificationPosted(sbn(builder("200 m", "Lê Lợi").setLargeIcon(icon("turn_left")).build()))
+        assertEquals("Lê Lợi", app.controller.shown?.text)
+        listener.onNotificationPosted(free)
+        assertNull(app.controller.shown)
+    }
+
+    @Test fun roundaboutExitIsReadFromTheIcon() {
+        listener.onNotificationPosted(sbn(builder("300 m", "Điện Biên Phủ").setLargeIcon(icon("roundabout_right_counterclockwise")).build()))
+        assertEquals(NavInfo(Maneuver.ROUNDABOUT, 300, "Rẽ phải · Điện Biên Phủ", exitSide = Maneuver.RIGHT), app.controller.shown)
     }
 
     @Test fun mapsUnderAnotherPackageName() {

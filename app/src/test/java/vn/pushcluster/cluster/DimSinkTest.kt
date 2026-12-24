@@ -199,7 +199,7 @@ class DimSinkTest {
     }
 
     @Test fun unknownValuesAreSentLikeSunray() {
-        direct("IHU623G").show(NavInfo(Maneuver.UNKNOWN, null, ""))
+        direct("IHU623G").show(NavInfo(Maneuver.RIGHT, null, ""))
         val calls = calls()
         assertTrue("updateNavigationInfo(status=2, turn=-1, 0 m, còn 1 m, 0 s, \" \")" in calls)
         assertTrue("updateTurnByTurnArrow(0)" in calls)

@@ -13,7 +13,17 @@ data class NavInfo(
     val remainingSeconds: Int? = null,
     /** Lối ra thứ mấy của vòng xuyến. */
     val exit: Int? = null,
+    /** Ra khỏi vòng xuyến theo hướng nào, khi không rõ lối thứ mấy. */
+    val exitSide: Maneuver? = null,
 ) {
+    /**
+     * Mũi tên để vẽ cạnh số mét. Lúc mất định vị (vào hầm), Google Maps vẫn để hình mũi tên nhưng bỏ trống khoảng
+     * cách, mà cluster không có cách ghi "không rõ", chỉ ghi được 0 m: thà chưa vẽ còn hơn để người lái tưởng phải
+     * rẽ ngay.
+     */
+    val arrow: Maneuver
+        get() = if (distanceMeters == null && maneuver != Maneuver.ARRIVE) Maneuver.UNKNOWN else maneuver
+
     /**
      * Có chỉ dẫn thật, không phải câu trạng thái hay thông báo khác của Google Maps. Lúc mới xuất phát
      * có thể chưa có khoảng cách tới điểm rẽ, chỉ có mũi tên và giờ đến.

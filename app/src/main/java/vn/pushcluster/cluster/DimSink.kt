@@ -75,7 +75,7 @@ class DimSink internal constructor(
     private fun frameOf(info: NavInfo): Frame {
         val text = info.clusterText(prefs)
         return Frame(
-            turnId = info.maneuver.turnId,
+            turnId = info.arrow.turnId,
             distance = info.distanceMeters ?: 0,
             remaining = maxOf(info.remainingMeters ?: 0, 1),
             seconds = info.remainingSeconds ?: 0,

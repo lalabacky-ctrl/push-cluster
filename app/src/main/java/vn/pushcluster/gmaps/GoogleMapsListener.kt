@@ -53,8 +53,16 @@ class GoogleMapsListener : NotificationListenerService() {
         // Google Maps còn các thông báo thường trực khác (chia sẻ vị trí, tải bản đồ…); chỉ bắt đầu
         // khi thấy chỉ dẫn thật, sau đó mới nhận cả câu trạng thái như "Đang định tuyến lại…".
         if (info.isGuidance) session = sbn.key else if (sbn.key != session) return
+        else if (n.isFreeDriving()) return end("Google Maps chuyển sang chạy không có điểm đến")
         app.controller.show(info)
     }
+
+    /**
+     * Chạy không có điểm đến thì Google Maps dùng lại đúng thông báo dẫn đường, nhưng chỉ ghi tên đường đang đi ở
+     * tiêu đề. Câu trạng thái trong lúc dẫn đường thì ngược lại: nằm ở nội dung, tiêu đề để trống.
+     */
+    private fun Notification.isFreeDriving() =
+        !extras.getCharSequence(Notification.EXTRA_TITLE).isNullOrBlank() && extras.getCharSequence(Notification.EXTRA_TEXT).isNullOrBlank()
 
     /** App khác đang dẫn đường: chỉ ghi lại tên, phòng khi đó chính là Google Maps mà app không nhận ra. */
     private fun noteOther(sbn: StatusBarNotification) {
@@ -125,7 +133,7 @@ class GoogleMapsListener : NotificationListenerService() {
             matches.put(id, it)
             app.icons.remember(id, bitmap, it.orElse(null))
         }
-        return match.map { IconGuess(it.maneuver, taught = false) }.orElse(null)
+        return match.map { IconGuess(it.maneuver, taught = false, it.exit) }.orElse(null)
     }
 
     private val matches = LruCache<String, Optional<ArrowClassifier.Match>>(100)

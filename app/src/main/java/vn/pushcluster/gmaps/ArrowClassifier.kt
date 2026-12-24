@@ -13,38 +13,50 @@ class PixelImage(val argb: IntArray, val width: Int, val height: Int)
 /**
  * Nhận hướng rẽ từ biểu tượng mũi tên bằng cách so hình bóng của nó với các mẫu.
  *
- * Không chắc Google Maps vẽ mũi tên kiểu nào nên có hai nguồn mẫu: bộ biểu tượng chính thức của
- * Google và các mũi tên tự vẽ ([ArrowShapes]). Màu và nền cũng không đoán trước được (nét trắng hay
- * đen, nền trong suốt hay ô màu), nên thử mọi cách tách nét rồi lấy cách giống mẫu nhất.
+ * Google Maps đã đổi bộ hình ít nhất một lần nên có hai nguồn mẫu: bộ biểu tượng Google công bố, giống các bản
+ * Maps cũ, và các mũi tên tự vẽ ([ArrowShapes]). Màu và nền cũng không đoán trước được (nét trắng hay đen, nền
+ * trong suốt hay ô màu), nên thử mọi cách tách nét rồi lấy cách giống mẫu nhất.
  */
 class ArrowClassifier(icons: Map<String, PixelImage>) {
-    data class Match(val maneuver: Maneuver, val score: Float)
+    /** [exit] là hướng ra khỏi vòng xuyến, nếu hình vẽ rõ. */
+    data class Match(val maneuver: Maneuver, val score: Float, val exit: Maneuver? = null)
 
-    private class Template(val maneuver: Maneuver, val outline: FloatArray)
+    private class Template(val maneuver: Maneuver, val exit: Maneuver?, val outline: FloatArray)
 
     private val templates: List<Template> = buildList {
         for ((name, image) in icons) {
             val maneuver = maneuverOf(name) ?: continue
             // Giữ cả nhánh phụ màu xám: vòng xuyến hay nhập làn mà bỏ nhánh phụ thì giống hệt mũi tên rẽ.
             val mask = BooleanArray(image.argb.size) { image.argb[it] ushr 24 >= 128 }
-            outline(mask, image.width, image.height)?.let { add(Template(maneuver, it)) }
+            outline(mask, image.width, image.height)?.let { add(Template(maneuver, exitOf(name), it)) }
         }
         for (shape in ArrowShapes.draw()) {
-            outline(shape.mask, ArrowShapes.SIZE, ArrowShapes.SIZE)?.let { add(Template(shape.maneuver, it)) }
+            outline(shape.mask, ArrowShapes.SIZE, ArrowShapes.SIZE)?.let { add(Template(shape.maneuver, shape.exit, it)) }
         }
     }
 
     /** Null nếu không đủ giống mẫu nào, hoặc hai hướng giống ngang nhau: thà không biết còn hơn chỉ sai đường. */
     fun classify(image: PixelImage): Match? {
         val scores = FloatArray(Maneuver.entries.size)
+        val exits = FloatArray(Maneuver.entries.size) // UNKNOWN là vòng xuyến không vẽ rõ hướng ra
         for (mask in strokes(image)) {
             val outline = outline(mask, image.width, image.height) ?: continue
-            for (t in templates) scores[t.maneuver.ordinal] = max(scores[t.maneuver.ordinal], similarity(outline, t.outline))
+            for (t in templates) {
+                val score = similarity(outline, t.outline)
+                scores[t.maneuver.ordinal] = max(scores[t.maneuver.ordinal], score)
+                val exit = if (t.maneuver == Maneuver.ROUNDABOUT) t.exit ?: Maneuver.UNKNOWN else continue
+                exits[exit.ordinal] = max(exits[exit.ordinal], score)
+            }
         }
+        val best = clearWinner(scores) ?: return null
+        val exit = if (best == Maneuver.ROUNDABOUT) clearWinner(exits).takeIf { it != Maneuver.UNKNOWN } else null
+        return Match(best, scores[best.ordinal], exit)
+    }
+
+    private fun clearWinner(scores: FloatArray): Maneuver? {
         val (best, second) = Maneuver.entries.sortedByDescending { scores[it.ordinal] }
         val score = scores[best.ordinal]
-        val clear = score >= SURE || score >= LIKELY && score - scores[second.ordinal] >= LEAD
-        return if (clear) Match(best, score) else null
+        return best.takeIf { score >= SURE || score >= LIKELY && score - scores[second.ordinal] >= LEAD }
     }
 
     private fun strokes(image: PixelImage): List<BooleanArray> {
@@ -78,8 +90,9 @@ class ArrowClassifier(icons: Map<String, PixelImage>) {
     }
 
     private companion object {
-        // Đo trên sáu bộ biểu tượng không dùng làm mẫu (Material Symbols, MDI, Tabler, Phosphor,
-        // Bootstrap, Mapbox), nhiều cỡ và nền: khoảng 85% nhận đúng, còn lại để trống, không sai hướng.
+        // Đo trên mọi mũi tên của Google Maps từ bản 9.77 tới 25.36, tám cỡ: đúng hết, kể cả hướng ra khỏi vòng
+        // xuyến. Trên sáu bộ biểu tượng khác (Material Symbols, MDI, Tabler, Phosphor, Bootstrap, Mapbox), nhiều
+        // cỡ và nền: khoảng 85% nhận đúng, còn lại để trống, không sai hướng.
         const val LIKELY = .88f
         const val LEAD = .02f
         const val SURE = .985f
@@ -105,6 +118,18 @@ class ArrowClassifier(icons: Map<String, PixelImage>) {
             name in setOf("turn_slight_right", "fork_right", "merge_right") -> Maneuver.SLIGHT_RIGHT
             name in setOf("straight", "depart", "merge") -> Maneuver.STRAIGHT
             else -> null // phà: cluster không có mũi tên phù hợp
+        }
+
+        fun exitOf(name: String): Maneuver? = when (name.removePrefix("roundabout_").substringBeforeLast('_')) {
+            "sharp_left" -> Maneuver.SHARP_LEFT
+            "left" -> Maneuver.LEFT
+            "slight_left" -> Maneuver.SLIGHT_LEFT
+            "straight" -> Maneuver.STRAIGHT
+            "slight_right" -> Maneuver.SLIGHT_RIGHT
+            "right" -> Maneuver.RIGHT
+            "sharp_right" -> Maneuver.SHARP_RIGHT
+            "u_turn" -> if (name.endsWith("_counterclockwise")) Maneuver.UTURN_LEFT else Maneuver.UTURN_RIGHT
+            else -> null
         }
 
         /**

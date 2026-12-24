@@ -103,7 +103,7 @@ class SunraySink(private val context: Context, private val prefs: Prefs) : Clust
         writeInt(1) // có đối tượng theo sau
         writeString(SOURCE)
         writeInt(TTL_MS)
-        writeInt(info.maneuver.turnId)
+        writeInt(info.arrow.turnId)
         writeString(null) // tên thao tác kiểu Yandex; đã có mã mũi tên nên không cần
         writeInt(1) // Sunray luôn đặt 1 cho cả Yandex lẫn 2GIS
         writeInt(info.distanceMeters ?: 0)

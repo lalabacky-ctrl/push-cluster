@@ -68,10 +68,10 @@ class AmapSink(private val context: Context, private val prefs: Prefs) : Cluster
             STARTED.forEach(::sendState)
             stateAt = now
         }
-        val icon = iconOf(info.maneuver)
+        val icon = iconOf(info.arrow)
         send(Intent(ACTION).putExtra("KEY_TYPE", GUIDANCE).putExtra("TYPE", 0)
             .putExtra("ICON", icon)
-            .putExtra("NEW_ICON", if (info.maneuver == Maneuver.STRAIGHT) 9 else icon)
+            .putExtra("NEW_ICON", if (info.arrow == Maneuver.STRAIGHT) 9 else icon)
             .putExtra("SEG_REMAIN_DIS", info.distanceMeters ?: 0)
             .putExtra("ROUTE_REMAIN_DIS", info.remainingMeters ?: 0)
             .putExtra("ROUTE_REMAIN_TIME", info.remainingSeconds ?: 0)

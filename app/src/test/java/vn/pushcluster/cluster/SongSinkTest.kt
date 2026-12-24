@@ -71,6 +71,12 @@ class SongSinkTest {
         sink.show(NavInfo(Maneuver.ROUNDABOUT, 300, "Lối 2 · Lê Lợi", exit = 2))
         assertEquals(listOf("○ 300 m Vòng xuyến lối 2" to "Lối 2 · Lê Lợi"), sent())
         advance(SongSink.GAP_MS)
+        sink.show(NavInfo(Maneuver.ROUNDABOUT, 300, "Rẽ phải · Lê Lợi", exitSide = Maneuver.RIGHT))
+        assertEquals(listOf("○ 300 m Vòng xuyến rẽ phải" to "Rẽ phải · Lê Lợi"), sent())
+        advance(SongSink.GAP_MS)
+        sink.show(NavInfo(Maneuver.RIGHT, null, "Đang chờ vị trí…"))
+        assertEquals("không rõ khoảng cách thì chỉ ghi hướng", listOf("→ Rẽ phải" to "Đang chờ vị trí…"), sent())
+        advance(SongSink.GAP_MS)
         sink.show(NavInfo(Maneuver.UNKNOWN, null, "Đang định tuyến lại…"))
         assertEquals("chỉ có câu trạng thái thì đưa lên dòng chính", listOf("Đang định tuyến lại…" to "    "), sent())
     }

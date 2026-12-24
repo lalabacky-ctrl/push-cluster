@@ -83,6 +83,8 @@ class AmapSinkTest {
         assertEquals("nơi nghe có thể vừa khởi động lại", listOf("trạng thái 8", "trạng thái 10", guidance), sent())
         sink.show(turn.copy(maneuver = Maneuver.RIGHT))
         assertEquals(3, sent().size)
+        sink.show(turn.copy(maneuver = Maneuver.RIGHT, distanceMeters = null))
+        assertEquals("chưa rõ khoảng cách thì không vẽ mũi tên", listOf("0 0 m Le Loi, còn 3400 m 720 s"), sent())
         sink.clear()
         assertEquals(listOf("trạng thái 12", "trạng thái 9"), sent())
     }

@@ -31,6 +31,8 @@ class NaviPacketTest {
         assertEquals("mũi tên 9, 1,0 km, còn 10,0 km 7199 phút, 'QL1A'", read(Maneuver.STRAIGHT, 1_000, 9_950, 431_940, "QL1A"))
         assertEquals("mũi tên 39, 23,0 km, còn 1500,0 km 120 phút, 'x'", read(Maneuver.UTURN_RIGHT, 23_900, 1_500_400, 432_000, "x"))
         assertEquals("mũi tên 2, 0 m, còn 0 m 1 phút, '${"t".repeat(31)}'", read(Maneuver.LEFT, 0, 0, 0, "t".repeat(50)))
+        assertEquals("chưa rõ khoảng cách thì không vẽ mũi tên kèm 0 m", "mũi tên 0, 0 m, còn 3,4 km 12 phút, 'x'", read(Maneuver.RIGHT, null, 3_400, 720, "x"))
+        assertEquals("mũi tên 23, 0 m, còn 0 m 1 phút, 'x'", read(Maneuver.ARRIVE, null, null, null, "x"))
         assertEquals("không chẻ đôi một chữ", "mũi tên 2, 0 m, còn 0 m 1 phút, '${"t".repeat(30)}'", read(Maneuver.LEFT, 0, 0, 0, "t".repeat(30) + "😀"))
     }
 

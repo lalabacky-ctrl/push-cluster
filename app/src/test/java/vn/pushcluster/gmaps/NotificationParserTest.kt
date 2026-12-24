@@ -48,7 +48,7 @@ class NotificationParserTest {
     }
 
     @Test fun roadNamesWithNumbersOrDashesStayWhole() {
-        for (road in listOf("3 Tháng 2", "Đường 30 Tháng 4", "Cao tốc Hà Nội - Hải Phòng", "Quốc lộ 1A", "Đường D5", "Số 7", "CT.01 · QL5B")) {
+        for (road in listOf("3 Tháng 2", "Đường 30 Tháng 4", "Cao tốc Hà Nội - Hải Phòng", "Quốc lộ 1A", "Đường D5", "Số 7", "CT.01 · QL5B", "Quốc lộ 1 (AH1)", "Đường D5 (Khu dân cư) nối dài")) {
             assertEquals(NavInfo(RIGHT, 50, road, 9000, 600), parse("50 m", road, "10 phút · 9,0 km", icon = right))
         }
     }
@@ -64,6 +64,30 @@ class NotificationParserTest {
         assertEquals("chỉ có biểu tượng thì không biết lối ra thứ mấy", null, parse("300 m", "Điện Biên Phủ", icon = IconGuess(ROUNDABOUT, taught = false))!!.exit)
         assertEquals("lối ra của đường cao tốc không phải của vòng xuyến", null, parse("300 m", "Rẽ phải theo lối ra 3 vào Điện Biên Phủ")!!.exit)
         assertEquals(ARRIVE, parse("Bạn đã đến nơi")!!.maneuver)
+    }
+
+    /** Google Maps chỉ ghi tên đường, hướng ra nằm trong hình. */
+    @Test fun roundaboutExitComesFromThePictureWhenTheTextHasNone() {
+        val icon = IconGuess(ROUNDABOUT, taught = false, exit = SLIGHT_LEFT)
+        assertEquals(
+            NavInfo(ROUNDABOUT, 300, "Chếch trái · Điện Biên Phủ", 5000, 480, exitSide = SLIGHT_LEFT),
+            parse("300 m", "Điện Biên Phủ", "8 phút · 5 km · 14:08", icon = icon),
+        )
+        assertEquals("Chếch trái", parse("300 m", icon = icon)!!.text)
+        val numbered = parse("300 m", "Tại vòng xuyến, đi theo lối ra thứ 3 vào Điện Biên Phủ", icon = icon)!!
+        assertEquals("số lối ra rõ hơn hướng", NavInfo(ROUNDABOUT, 300, "Lối 3 · Điện Biên Phủ", exit = 3), numbered)
+        assertNull("câu chữ nói rẽ phải thì hình vòng xuyến đã bị nhận nhầm", parse("300 m", "Rẽ phải vào Lê Lợi", icon = icon)!!.exitSide)
+    }
+
+    /** Vào hầm: Google Maps bỏ trống tiêu đề, ghi câu trạng thái, nhưng vẫn để hình mũi tên và dòng tóm tắt. */
+    @Test fun arrowIsHeldBackWhileTheDistanceIsUnknown() {
+        val lost = parse("", "Đang chờ vị trí…", "12 phút · 3,4 km · 14:12", icon = right)!!
+        assertEquals(NavInfo(RIGHT, null, "Đang chờ vị trí…", 3400, 720), lost)
+        assertTrue(lost.isGuidance)
+        assertEquals(UNKNOWN, lost.arrow)
+        assertEquals(RIGHT, parse("0 m", "Lê Lợi", icon = right)!!.arrow)
+        val arrived = parse("", "Bến Thành", icon = IconGuess(ARRIVE, taught = false))!!
+        assertEquals("đến nơi thì không cần khoảng cách", ARRIVE, arrived.arrow)
     }
 
     @Test fun statusTextIsNotGuidance() {

@@ -59,7 +59,8 @@ class SongSink internal constructor(private val context: Context, private val ca
     /** Dòng tên bài là mũi tên, số mét rồi hướng rẽ, để cluster có cắt bớt thì vẫn còn phần cần nhất. */
     private fun lines(info: NavInfo): Pair<String, String> {
         val turn = info.maneuver.takeIf { it != Maneuver.UNKNOWN }
-        val step = listOfNotNull(turn?.let(::signOf), info.distanceMeters?.let(Format::distance), turn?.label, info.exit?.let { "lối $it" }).joinToString(" ")
+        val exit = info.exit?.let { "lối $it" } ?: info.exitSide?.label?.lowercase()
+        val step = listOfNotNull(turn?.let(::signOf), info.distanceMeters?.let(Format::distance), turn?.label, exit).joinToString(" ")
         val road = info.clusterText(prefs)
         return if (step.isEmpty()) Pair(road, "") else Pair(if (prefs.stripDiacritics) ClusterText.stripDiacritics(step) else step, road)
     }
