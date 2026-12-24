@@ -57,6 +57,22 @@ class ClusterProbeTest {
         assertEquals(emptyList<String>(), calls())
     }
 
+    @Test fun aProbeCutShortIsErasedAtTheNextStart() {
+        app.probe.start()
+        advance(ClusterProbe.TURN_MS + ClusterProbe.STEP_MS)
+        assertEquals(Route.PARTS, app.probe.current)
+        val left = app.prefs.drawing
+        app.probe.stop()
+        assertNull("dừng bình thường thì không còn gì để xoá", app.prefs.drawing)
+        calls()
+
+        app.prefs.drawing = left // như khi app bị tắt ngang lúc đang dò
+        ClusterController(app.prefs, app.routes.all, app.routes.auto).eraseLeftover()
+        advance(2_000)
+        assertTrue(calls().contains("notifyNavigationStatus(0)"))
+        assertNull(app.prefs.drawing)
+    }
+
     @Test fun stopsByItselfWhenForgotten() {
         val turn = NavInfo(Maneuver.LEFT, 100, "Lê Lợi")
         app.controller.show(turn)

@@ -142,11 +142,14 @@ class ClusterController(private val prefs: Prefs, val routes: Map<Route, Cluster
         active?.let {
             val reachable = it.state == ClusterSink.State.READY
             close()
-            if (reachable) prefs.drawing = null
+            if (reachable) note(null)
         }
         active = sink
-        if (sink != null) prefs.drawing = sink.title
+        if (sink != null) note(sink)
     }
+
+    /** Đường đang vẽ. App có bị tắt ngang thì lần chạy sau nhờ đó mà biết xoá, xem [eraseLeftover]. */
+    fun note(sink: ClusterSink?) { prefs.drawing = sink?.title }
 
     /** Đường đã vẽ chỉ dẫn còn sót. */
     private fun painter() = (auto + routes.values).firstOrNull { it.title == prefs.drawing }

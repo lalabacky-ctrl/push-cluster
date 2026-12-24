@@ -140,7 +140,8 @@ class MainActivity : Activity() {
         }
         switch(R.id.enabled, prefs.enabled) { prefs.enabled = it }
         switch(R.id.strip, prefs.stripDiacritics) { prefs.stripDiacritics = it }
-        switch(R.id.full_text, prefs.fullText) { prefs.fullText = it }
+        // Xe nhận nguyên cả tên đường thì không có chữ chạy để mà tắt.
+        switch(R.id.full_text, prefs.fullText) { prefs.fullText = it }.visibility = if (Device.current.takesPackets) View.GONE else View.VISIBLE
         switch(R.id.hud, prefs.hud) { prefs.hud = it }.visibility = if (Device.current.hasHud) View.VISIBLE else View.GONE
 
         switch(R.id.keep_alive, prefs.keepAlive) { prefs.keepAlive = it; KeepAlive.apply(this) }

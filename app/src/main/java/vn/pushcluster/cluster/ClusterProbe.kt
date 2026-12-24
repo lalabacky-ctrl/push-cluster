@@ -90,6 +90,7 @@ class ClusterProbe internal constructor(private val controller: ClusterControlle
     private fun switchTo(route: Route?) {
         current?.let { routes.all.getValue(it).clear() }
         current = route
+        controller.note(route?.let(routes.all::getValue))
     }
 
     /** Số mét giảm dần như khi xe đang chạy, nhưng cluster có làm tròn thì chữ số đầu vẫn không đổi. */
