@@ -10,7 +10,8 @@ S=[
 (7.6,10.3,1.2,130,"CÀI ĐẶT",[(0,f"Chọn số lần bấm,\\Nrồi {Y}chọn app muốn mở")]),
 (86.25,89.1,1,290,"MODE × 2",[(0,f"Bấm {Y}MODE 2 lần"),(.72,f"{Y}YouTube{W} bật lên liền")]),
 (92.9,95.2,1,300,"CON LĂN",[(0,f"Nhấn con lăn:\\N{Y}phát / tạm dừng nhạc")]),
-(101.6,104.3,1,300,"NÚT  >",[(0,f"Bấm nút {Y}>"),(.26,f"{Y}Qua bài mới{W} luôn")]),
+(101.0,101.8,1,(480,384,430,336),"NÚT  >",[(0,f"Bấm nút {Y}>")]),
+(102.85,104.9,1,300,"NÚT  >",[(0,f"{Y}Qua bài mới{W} luôn")]),
 (117.6,121.9,1.2,300,"MODE × 3",[(0,f"Bấm {Y}MODE 3 lần"),(.6,f"Mở {Y}Google Maps")]),
 (123.0,127.2,1.15,280,"GEELY × 3",[(0,f"Bấm {Y}nút GEELY 3 lần"),(.4,f"{Y}VietMap Live{W} lên ngay")]),
 (33.4,37.3,1.15,300,"GEELY × 2",[(0,f"Bấm {Y}nút GEELY 2 lần"),(.58,f"Bật {Y}camera 360{W},\\Nkhỏi mò trên màn hình")]),
@@ -19,11 +20,13 @@ S=[
 (114.7,115.9,.45,250,"LƯU LẠI LÀM THEO",[(0,f"Xe bạn đang gán nút gì?\\N{Y}Comment nha!")]),
 ]
 f=lambda t:f"0:{int(t//60):02d}:{t%60:05.2f}"
+crop=lambda x:f"crop=900:720:{x}:0" if isinstance(x,int) else "crop=%d:%d:%d:%d,scale=900:720:flags=lanczos"%x
 ev=[];fc=[];t=0;cuts=[];last=None
 for i,(a,b,sp,x,chip,subs) in enumerate(S):
     n=round((b-a)/sp*30);d=n/30;cuts.append(t)
-    fc.append(f"[0:v]trim={a}:{b+.2},setpts=(PTS-STARTPTS)/{sp},fps=30,trim=end_frame={n},setpts=PTS-STARTPTS,crop=900:720:{x}:0,setsar=1[v{i}]")
-    if chip: ev.append(("Chip",t,t+d,"{\\fscx70\\fscy70\\t(0,130,\\fscx108\\fscy108)\\t(130,210,\\fscx100\\fscy100)}"+chip))
+    fc.append(f"[0:v]trim={a}:{b+.2},setpts=(PTS-STARTPTS)/{sp},fps=30,trim=end_frame={n},setpts=PTS-STARTPTS,{crop(x)},setsar=1[v{i}]")
+    if chip and i and S[i-1][4]==chip: k=max(q for q,e in enumerate(ev) if e[0]=="Chip"); ev[k]=(*ev[k][:2],t+d,ev[k][3])
+    elif chip: ev.append(("Chip",t,t+d,"{\\fscx70\\fscy70\\t(0,130,\\fscx108\\fscy108)\\t(130,210,\\fscx100\\fscy100)}"+chip))
     for j,(fr,s) in enumerate(subs):
         s0=t+fr*d;s1=t+(subs[j+1][0]*d if j+1<len(subs) else d)
         if s==last: ev[-1]=(ev[-1][0],ev[-1][1],s1,ev[-1][3])
